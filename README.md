@@ -13,9 +13,14 @@ Customer repositories **reference** the kit by a pinned tag; they never fork it.
 
 ```
 bin/catalog                     check a catalog and look things up in it
+bin/secrets                     check a register of credentials against the SOPS files
 schema/catalog.v1.schema.json   structure and types of catalog.yml
+schema/secrets.v1.schema.json   structure and types of secrets/register.yml
 tofu/modules/catalog/           validates and normalises the catalog (outputs only)
+tofu/modules/secrets/           validates the register and checks it against an inventory
+tofu/modules/secrets-sops/      reads SOPS files without decrypting them: the inventory
 examples/catalog/               an example catalog, its expected output, invalid catalogs
+examples/secrets/               an example register with SOPS files, invalid registers
 ci/                             checks run by CI (and locally)
 docs/CHANGELOG.md
 ```
@@ -79,9 +84,101 @@ bin/catalog -f catalog.yml json '.service_names | keys'
 is what Tofu will build after the next apply; a deployed state that differs
 shows up as a pending `tofu plan`.
 
+## Credentials
+
+A repository's SOPS files hold the values; `secrets/register.yml` holds what
+nobody can read off them: who issued each credential, on which account, what
+it is called there, what it may do, when it expires and how to renew it.
+
+```yaml
+schema: 1
+people: [alex]
+issuers:
+  netbird:
+    renew: Team → Service Users → {account} → create token {label}
+    accounts:
+      sync: { kind: service }
+credentials:
+  SYNC_NETBIRD_TOKEN:
+    issuer: netbird
+    account: sync
+    label: sync-2026
+    scope: read-only
+    expires: 2027-06-01
+    checked: 2026-06-01
+```
+
+`bin/secrets` checks the register against the SOPS files. SOPS leaves key
+names and recipients in plain text, so nothing is decrypted and no key is
+needed: it runs in CI.
+
+```sh
+bin/secrets check                    # every rule, or a summary
+bin/secrets files                    # the SOPS files, their keys and recipients
+bin/secrets list                     # credentials by expiry
+bin/secrets show SYNC_NETBIRD_TOKEN  # where it is stored and how to renew it
+bin/secrets due 30                   # what expires within 30 days; fails if anything does
+bin/secrets person alex              # what hangs on a person's own accounts
+bin/secrets ics > expiries.ics       # a calendar event per expiry
+bin/secrets audit listings/*.json    # compare with what the issuers list
+```
+
+`check` fails when
+
+- a key in a SOPS file has no credential in the register, or the other way
+  round; a key belongs to two credentials or is stored in two files;
+- a file that a rule in `.sops.yaml` covers is not encrypted, an encrypted
+  file is covered by no rule, or its recipients differ from the rule's;
+- a stored value changed after its credential was last `checked` (it was
+  renewed, and the register still says the old expiry).
+
+Which SOPS files exist and where a key is stored is never written down: it is
+read from git and `.sops.yaml`. The register format and every rule are in
+[`tofu/modules/secrets/README.md`](tofu/modules/secrets/README.md), the SOPS
+side in [`tofu/modules/secrets-sops/README.md`](tofu/modules/secrets-sops/README.md).
+The full example is [`examples/secrets/`](examples/secrets/).
+
+`due` is the command for a schedule: run weekly, it fails 30 days before an
+expiry, and needs neither a key nor the state. It needs the full git history
+(`fetch-depth: 0`) only for `check`.
+
+Two things come from outside the register, each in a fixed JSON format:
+
+- **Credentials OpenTofu makes and rotates** (a setup key, an application
+  password) are in the state, not in a SOPS file, and everything about them is
+  known to the root that makes them. That root writes them as an output, and
+  `--also` adds them to every command:
+
+  ```json
+  { "netbird_setup_key": { "issuer": "netbird", "expires": "2026-12-20T09:30:00Z",
+                           "scope": "enrols new hosts", "location": "tofu state" } }
+  ```
+
+- **What an issuer says exists** is a listing, and `audit` compares it with
+  the register and `--also`:
+
+  ```json
+  { "netbird": [ { "account": "sync", "label": "sync-2026", "expires": "2027-06-01" } ] }
+  ```
+
+  A credential is found by its account and label. `audit` fails on one at the
+  issuer that is not known here (on an account the register knows), on one
+  here that the issuer does not have, and on an expiry that differs. Tokens on
+  other accounts are listed without failing. An issuer without a listing is
+  shown as one to compare by hand, with the oldest `checked` of its
+  credentials.
+
+  The kit sets the format and compares. Fetching a listing is the
+  repository's: a small script per issuer that asks its API with a read-only
+  credential, which is itself in the register.
+
+Examples of both: [`examples/secrets/also.json`](examples/secrets/also.json)
+and [`examples/secrets/listings/`](examples/secrets/listings/).
+
 ## Requirements
 
-OpenTofu ≥ 1.11.
+OpenTofu ≥ 1.11. `bin/catalog` also needs jq; `bin/secrets` needs jq and git
+(not sops).
 
 ## Development
 
@@ -90,8 +187,11 @@ tofu fmt -check -recursive
 ci/validate.sh                                   # tofu validate, every module and example
 tofu -chdir=tofu/modules/catalog init -backend=false
 tofu -chdir=tofu/modules/catalog test            # output = expected.json, invalid catalogs fail
+tofu -chdir=tofu/modules/secrets test            # same for the register (init first, as above)
+tofu -chdir=tofu/modules/secrets-sops test       # reads the example's SOPS files
 CHECK_JSONSCHEMA="pipx run check-jsonschema==0.33.0" ci/check-examples.sh
 ci/check-lookups.sh                              # bin/catalog answers match the example
+CHECK_JSONSCHEMA="pipx run check-jsonschema==0.33.0" ci/check-secrets.sh
 python3 ci/allowlist-check.py --self-test        # the checker still catches what it is for
 python3 ci/allowlist-check.py                    # no names or addresses outside ci/allowlist.txt
 python3 ci/allowlist-check.py --commits HEAD     # same for commit messages
@@ -100,6 +200,11 @@ python3 ci/allowlist-check.py --commits HEAD     # same for commit messages
 `ci/check-examples.sh` plans every catalog in `examples/catalog/invalid/` and
 checks the message from its `# expect-error:` header, whether the JSON Schema
 accepts it (`# schema:`), and that `tofu test` has a run for it.
+`ci/check-secrets.sh` does the same for the registers in
+`examples/secrets/invalid/`, then runs `bin/secrets` on a copy of the example
+in a new git repository and breaks each rule in turn. The example's SOPS files
+are written by `examples/secrets/generate.sh` with keys it throws away: no
+private key is in the repository, and none is needed to check.
 
 ### No customer data
 
