@@ -82,8 +82,12 @@ run "not_encrypted" {
   command = plan
 
   variables {
-    paths    = ["secrets/app.enc.env", "secrets/new.enc.env", "vars/all.sops.yaml"]
-    contents = { "secrets/new.enc.env" = "NEW_TOKEN=plain\n" }
+    paths = ["secrets/app.enc.env", "secrets/new.enc.env", "vars/all.sops.yaml"]
+    contents = {
+      "secrets/app.enc.env" = "API_TOKEN=ENC[x]\nsops_age__list_0__map_recipient=age1bbb\nsops_age__list_1__map_recipient=age1aaa\nsops_mac=ENC[y]\n"
+      "vars/all.sops.yaml"  = "db_password: ENC[x]\nsops:\n    age:\n        - recipient: age1aaa\n    mac: ENC[z]\n"
+      "secrets/new.enc.env" = "NEW_TOKEN=plain\n"
+    }
   }
 
   expect_failures = [output.files]
@@ -125,7 +129,8 @@ run "plain_value" {
   expect_failures = [output.files]
 }
 
-# With encrypted_regex SOPS leaves the other values plain on purpose.
+# With encrypted_regex SOPS leaves the other values plain on purpose. They are
+# no secrets, so they are not in the inventory.
 run "partial_encryption_is_fine" {
   command = plan
 
@@ -136,8 +141,150 @@ run "partial_encryption_is_fine" {
   }
 
   assert {
+    condition     = output.files["vars/all.sops.yaml"].keys == tolist(["db_password"]) && output.files["vars/all.sops.yaml"].plain == tolist(["db_host"])
+    error_message = "keys: ${jsonencode(output.files)}"
+  }
+  assert {
+    condition     = [for e in output.inventory : e.key] == ["db_password"]
+    error_message = "inventory: ${jsonencode(output.inventory)}"
+  }
+}
+
+# ...but a key the setting names must be encrypted.
+run "plain_value_under_encrypted_regex" {
+  command = plan
+
+  variables {
+    paths    = ["vars/all.sops.yaml"]
+    marked   = []
+    contents = { "vars/all.sops.yaml" = "db_password: hunter2\napi_password: ENC[x]\nsops:\n    age:\n        - recipient: age1aaa\n    encrypted_regex: password\n    mac: ENC[z]\n" }
+  }
+
+  expect_failures = [output.files]
+}
+
+run "plain_value_nested" {
+  command = plan
+
+  variables {
+    paths    = ["vars/all.sops.yaml"]
+    marked   = []
+    contents = { "vars/all.sops.yaml" = "db:\n    user: ENC[x]\n    port: 5432\nsops:\n    age:\n        - recipient: age1aaa\n    mac: ENC[z]\n" }
+  }
+
+  expect_failures = [output.files]
+}
+
+# The second value of a key is a value too.
+run "plain_value_in_a_repeated_key" {
+  command = plan
+
+  variables {
+    paths    = ["secrets/app.enc.env"]
+    marked   = []
+    contents = { "secrets/app.enc.env" = "API_TOKEN=ENC[x]\nAPI_TOKEN=plain\nsops_age__list_0__map_recipient=age1aaa\nsops_age__list_1__map_recipient=age1bbb\nsops_mac=ENC[y]\n" }
+  }
+
+  expect_failures = [output.files]
+}
+
+# What SOPS itself leaves plain is fine: an empty value, a key with the
+# unencrypted suffix (no secret, so not in the inventory), and a nested key
+# with that suffix.
+run "plain_on_purpose" {
+  command = plan
+
+  variables {
+    paths  = ["secrets/app.enc.env", "vars/all.sops.yaml"]
+    marked = []
+    contents = {
+      "secrets/app.enc.env" = "API_TOKEN=ENC[x]\nEMPTY=\nHOST_unencrypted=db.example.org\nsops_age__list_0__map_recipient=age1aaa\nsops_age__list_1__map_recipient=age1bbb\nsops_mac=ENC[y]\n"
+      "vars/all.sops.yaml"  = "db_password: ENC[x]\nempty: \"\"\nnothing: null\ndb:\n    user: ENC[y]\n    host_unencrypted: db.example.org\nsops:\n    age:\n        - recipient: age1aaa\n    mac: ENC[z]\n"
+    }
+  }
+
+  assert {
+    condition     = output.files["secrets/app.enc.env"].keys == tolist(["API_TOKEN", "EMPTY"]) && output.files["secrets/app.enc.env"].plain == tolist(["HOST_unencrypted"])
+    error_message = "dotenv: ${jsonencode(output.files)}"
+  }
+  assert {
+    condition     = output.files["vars/all.sops.yaml"].keys == tolist(["db", "db_password", "empty", "nothing"])
+    error_message = "yaml: ${jsonencode(output.files)}"
+  }
+}
+
+# Which values a comment marks can't be seen, so nothing is called plain.
+run "encrypted_by_comment" {
+  command = plan
+
+  variables {
+    paths    = ["vars/all.sops.yaml"]
+    marked   = []
+    contents = { "vars/all.sops.yaml" = "db_password: ENC[x]\ndb_host: db.example.org\nsops:\n    age:\n        - recipient: age1aaa\n    encrypted_comment_regex: secret\n    mac: ENC[z]\n" }
+  }
+
+  assert {
     condition     = output.files["vars/all.sops.yaml"].keys == tolist(["db_host", "db_password"])
     error_message = "keys: ${jsonencode(output.files)}"
+  }
+}
+
+# A dotenv file as SOPS reads it: the key is everything before the first `=`,
+# and Windows line ends are no part of a value.
+run "dotenv_keys" {
+  command = plan
+
+  variables {
+    paths    = ["secrets/app.enc.env"]
+    marked   = []
+    contents = { "secrets/app.enc.env" = "# a comment=not a key\r\nexport EXPORTED=ENC[x]\r\n1NUM=ENC[x]\r\nWITH SPACE=ENC[x]\r\nlower.case-key=ENC[a=b]\r\nsops_age__list_0__map_recipient=age1aaa\r\nsops_age__list_1__map_recipient=age1bbb\r\nsops_mac=ENC[y]\r\n" }
+  }
+
+  assert {
+    condition     = output.files["secrets/app.enc.env"].keys == tolist(["1NUM", "WITH SPACE", "export EXPORTED", "lower.case-key"])
+    error_message = "keys: ${jsonencode(output.files)}"
+  }
+}
+
+run "json_file" {
+  command = plan
+
+  variables {
+    config   = { creation_rules = [{ path_regex = "\\.enc\\.json$", age = ["age1aaa", "age1bbb"] }] }
+    paths    = ["app.enc.json"]
+    marked   = []
+    contents = { "app.enc.json" = "{\n\t\"token\": \"ENC[x]\",\n\t\"sops\": {\"age\": [{\"recipient\": \"age1bbb\"}, {\"recipient\": \"age1aaa\"}], \"mac\": \"ENC[z]\"}\n}\n" }
+  }
+
+  assert {
+    condition     = output.files["app.enc.json"].keys == tolist(["token"]) && output.files["app.enc.json"].recipients == tolist(["age1aaa", "age1bbb"])
+    error_message = "files: ${jsonencode(output.files)}"
+  }
+}
+
+# Several key groups: the recipients are in the groups, in the rule and in
+# the file, and a rule's own `age` next to key groups is ignored, as SOPS does.
+run "key_groups" {
+  command = plan
+
+  variables {
+    config = {
+      creation_rules = [
+        { path_regex = "\\.enc\\.env$", age = "age1ignored", key_groups = [{ age = ["age1aaa"] }, { age = ["age1bbb", "age1ccc"] }] },
+        { path_regex = "\\.sops\\.yaml$", key_groups = [{ age = ["age1aaa"] }, { age = ["age1bbb"] }] },
+      ]
+    }
+    paths  = ["secrets/app.enc.env", "vars/all.sops.yaml"]
+    marked = []
+    contents = {
+      "secrets/app.enc.env" = "API_TOKEN=ENC[x]\nsops_key_groups__list_0__map_age__list_0__map_recipient=age1aaa\nsops_key_groups__list_1__map_age__list_0__map_recipient=age1bbb\nsops_key_groups__list_1__map_age__list_1__map_recipient=age1ccc\nsops_mac=ENC[y]\n"
+      "vars/all.sops.yaml"  = "db_password: ENC[x]\nsops:\n    key_groups:\n        - age:\n            - recipient: age1aaa\n        - age:\n            - recipient: age1bbb\n    mac: ENC[z]\n"
+    }
+  }
+
+  assert {
+    condition     = output.files["secrets/app.enc.env"].recipients == tolist(["age1aaa", "age1bbb", "age1ccc"]) && output.files["vars/all.sops.yaml"].recipients == tolist(["age1aaa", "age1bbb"])
+    error_message = "files: ${jsonencode(output.files)}"
   }
 }
 
@@ -179,6 +326,90 @@ run "catch_all_rule" {
 
   assert {
     condition     = output.candidates == tolist(["anything.yaml"])
+    error_message = "candidates: ${jsonencode(output.candidates)}"
+  }
+}
+
+# .sops.yaml is never a file that must be encrypted, and an empty path_regex
+# is none, as in SOPS.
+run "rules_that_would_cover_everything" {
+  command = plan
+
+  variables {
+    config   = { creation_rules = [{ path_regex = "\\.ya?ml$", age = "age1aaa" }, { path_regex = "", age = "age1bbb" }] }
+    paths    = [".sops.yaml", "README.md", "vars/all.sops.yaml"]
+    marked   = []
+    contents = { "vars/all.sops.yaml" = "db_password: ENC[x]\nsops:\n    age:\n        - recipient: age1aaa\n    mac: ENC[z]\n" }
+  }
+
+  assert {
+    condition     = output.candidates == tolist(["vars/all.sops.yaml"])
+    error_message = "candidates: ${jsonencode(output.candidates)}"
+  }
+}
+
+run "config_path_regex_no_regex" {
+  command = plan
+
+  variables {
+    config   = { creation_rules = [{ path_regex = "(?!public)", age = "age1aaa" }] }
+    paths    = ["README.md"]
+    marked   = []
+    contents = {}
+  }
+
+  expect_failures = [output.files]
+}
+
+run "config_rules_no_list" {
+  command = plan
+
+  variables {
+    config   = { creation_rules = { first = { age = "age1aaa" } } }
+    paths    = ["README.md"]
+    marked   = []
+    contents = {}
+  }
+
+  expect_failures = [output.files]
+}
+
+# A .sops.yaml or a file with gaps where values belong fails a rule, not the
+# plan: with the rules off, the outputs still evaluate.
+run "gaps_without_the_rules" {
+  command = plan
+
+  variables {
+    enforce = false
+    config  = { creation_rules = [{ path_regex = "\\.sops\\.yaml$", age = null, key_groups = null }, { path_regex = "(?!public)" }] }
+    paths   = ["a.sops.yaml", "b.sops.yaml", "c.sops.yaml", "d.sops.yaml"]
+    marked  = ["e.ini"]
+    contents = {
+      "a.sops.yaml" = "db_password: plain\nsops:\n    age: null\n    mac: ENC[z]\n"
+      "b.sops.yaml" = "db_password: ENC[x]\nsops:\n    age: [age1aaa]\n    mac: ENC[z]\n"
+      "c.sops.yaml" = "- a\n"
+    }
+  }
+
+  assert {
+    condition     = sort(keys(output.files)) == tolist(["a.sops.yaml", "b.sops.yaml"])
+    error_message = "files: ${jsonencode(output.files)}"
+  }
+}
+
+run "no_rules_at_all" {
+  command = plan
+
+  variables {
+    enforce  = false
+    config   = { creation_rules = null }
+    paths    = ["README.md"]
+    marked   = []
+    contents = {}
+  }
+
+  assert {
+    condition     = length(output.candidates) == 0
     error_message = "candidates: ${jsonencode(output.candidates)}"
   }
 }

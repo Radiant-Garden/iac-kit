@@ -23,6 +23,10 @@ output "people" {
     error_message = "Secrets: missing required keys: ${join(", ", local.rule_missing_keys)}."
   }
   precondition {
+    condition     = !var.enforce || length(local.rule_bad_texts) == 0
+    error_message = "Secrets: a name or a text must be a string, not empty, and on one line (quote a number; only renew may have several lines): ${join(", ", local.rule_bad_texts)}."
+  }
+  precondition {
     condition     = !var.enforce || length(local.rule_repeated_people) == 0
     error_message = "Secrets: people must not repeat a name: ${join(", ", local.rule_repeated_people)}."
   }
@@ -35,6 +39,10 @@ output "issuers" {
   precondition {
     condition     = !var.enforce || length(local.rule_bad_kinds) == 0
     error_message = "Secrets: an account's kind is user or service: ${join(", ", local.rule_bad_kinds)}."
+  }
+  precondition {
+    condition     = !var.enforce || length(local.rule_empty_accounts) == 0
+    error_message = "Secrets: accounts must not be empty (leave it out for an issuer without accounts): ${join(", ", local.rule_empty_accounts)}."
   }
   precondition {
     condition     = !var.enforce || length(local.rule_persons) == 0
@@ -55,7 +63,7 @@ output "issuers" {
 }
 
 output "credentials" {
-  description = "Credentials by name: `issuer`, `account`, `kind`, `person`, `label`, `scope`, `expires` (a date or `never`, its own or the issuer's), `checked`, `keys`, `url`, `renew` (the issuer's template filled in), `stored` (per key: `location`, `changed`, `update`) and `changed` (the newest of them). A credential from `also` has no keys and no `checked`; `renew` is its own."
+  description = "Credentials by name: `issuer`, `account`, `kind`, `person`, `label`, `scope`, `expires` (a date or `never`, its own or the issuer's), `checked`, `keys`, `url`, `renew` (the issuer's template filled in), `stored` (per key: `location`, `changed`, `update`) and `changed` (the newest of them). `automatic` is true for one from `also` that renews itself. A credential from `also` has no keys and no `checked`; `renew` is its own."
   value       = local.credentials
 
   precondition {
@@ -63,8 +71,8 @@ output "credentials" {
     error_message = "Secrets: a credential's issuer must be declared under issuers: ${join(", ", local.rule_unknown_issuers)}."
   }
   precondition {
-    condition     = !var.enforce || length(local.rule_also_names) == 0
-    error_message = "Secrets: a credential kept elsewhere must not have the name of a credential or a key in the register: ${join(", ", local.rule_also_names)}."
+    condition     = !var.enforce || length(local.rule_also) == 0
+    error_message = "Secrets: credentials kept elsewhere (also): ${join("; ", local.rule_also)}."
   }
   precondition {
     condition     = !var.enforce || length(local.rule_unknown_accounts) == 0

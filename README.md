@@ -117,7 +117,7 @@ bin/secrets check                    # every rule, or a summary
 bin/secrets files                    # the SOPS files, their keys and recipients
 bin/secrets list                     # credentials by expiry
 bin/secrets show SYNC_NETBIRD_TOKEN  # where it is stored and how to renew it
-bin/secrets due 30                   # what expires within 30 days; fails if anything does
+bin/secrets due 30                   # what somebody has to renew within 30 days; fails if anything
 bin/secrets person alex              # what hangs on a person's own accounts
 bin/secrets ics > expiries.ics       # a calendar event per expiry
 bin/secrets audit listings/*.json    # compare with what the issuers list
@@ -139,8 +139,10 @@ side in [`tofu/modules/secrets-sops/README.md`](tofu/modules/secrets-sops/README
 The full example is [`examples/secrets/`](examples/secrets/).
 
 `due` is the command for a schedule: run weekly, it fails 30 days before an
-expiry, and needs neither a key nor the state. It needs the full git history
-(`fetch-depth: 0`) only for `check`.
+expiry, and needs neither a key nor the state. The dates of the last change
+(`check`, `list`, `show`) need the full git history (`fetch-depth: 0`); in a
+shallow clone, or without git, `bin/secrets` says that it has none and does
+not compare `checked`.
 
 Two things come from outside the register, each in a fixed JSON format:
 
@@ -151,8 +153,12 @@ Two things come from outside the register, each in a fixed JSON format:
 
   ```json
   { "netbird_setup_key": { "issuer": "netbird", "expires": "2026-12-20T09:30:00Z",
-                           "scope": "enrols new hosts", "location": "tofu state" } }
+                           "scope": "enrols new hosts", "location": "tofu state",
+                           "automatic": true } }
   ```
+
+  `automatic` says it renews itself: `due` and `ics` are about what somebody
+  has to do, so they leave it out until it is overdue.
 
 - **What an issuer says exists** is a listing, and `audit` compares it with
   the register and `--also`:
@@ -163,7 +169,8 @@ Two things come from outside the register, each in a fixed JSON format:
 
   A credential is found by its account and label. `audit` fails on one at the
   issuer that is not known here (on an account the register knows), on one
-  here that the issuer does not have, and on an expiry that differs. Tokens on
+  here that the issuer does not have, on two of the same account and label,
+  and on an expiry that differs by more than a day. Tokens on
   other accounts are listed without failing. An issuer without a listing is
   shown as one to compare by hand, with the oldest `checked` of its
   credentials.
@@ -177,8 +184,8 @@ and [`examples/secrets/listings/`](examples/secrets/listings/).
 
 ## Requirements
 
-OpenTofu ≥ 1.11. `bin/catalog` also needs jq; `bin/secrets` needs jq and git
-(not sops).
+OpenTofu ≥ 1.11. `bin/catalog` also needs jq and column; `bin/secrets` needs
+jq, git and column (not sops).
 
 ## Development
 
@@ -202,7 +209,9 @@ checks the message from its `# expect-error:` header, whether the JSON Schema
 accepts it (`# schema:`), and that `tofu test` has a run for it.
 `ci/check-secrets.sh` does the same for the registers in
 `examples/secrets/invalid/`, then runs `bin/secrets` on a copy of the example
-in a new git repository and breaks each rule in turn. The example's SOPS files
+in a new git repository: every command and its exit status, and changes that
+must break a rule or an audit, also where git, a file name or the caller's
+environment is unusual. The example's SOPS files
 are written by `examples/secrets/generate.sh` with keys it throws away: no
 private key is in the repository, and none is needed to check.
 

@@ -30,13 +30,15 @@ module outputs may change in any minor release; such changes are listed under
 - `tofu/modules/secrets-sops`: reads SOPS files without decrypting them (keys,
   recipients) and checks them against `.sops.yaml`.
 - `bin/secrets`: checks a register against a repository's SOPS files and
-  answers lookups (`files`, `list`, `show`, `due`, `person`, `ics`), without a
-  key.
+  answers lookups (`files`, `list`, `show`, `due`, `person`, `ics`, `json`),
+  without a key.
 - `examples/secrets`: example register with SOPS files, its expected output,
-  one invalid register per rule.
+  and invalid registers for the rules of the register.
 - `tofu/modules/secrets` input `also` and `bin/secrets --also`: credentials
   that OpenTofu makes and rotates, described by the root that makes them
-  (issuer, account, label, scope, expiry); they join every lookup.
+  (issuer, account, label, scope, expiry); they join every lookup. One
+  marked `automatic` renews itself and is left out of `due` and `ics` until it
+  is overdue.
 - `bin/secrets audit`: compares the register with listings of what the issuers
   say exists: unknown here, not at the issuer, expiry differs; an issuer
   without a listing is shown as one to compare by hand.

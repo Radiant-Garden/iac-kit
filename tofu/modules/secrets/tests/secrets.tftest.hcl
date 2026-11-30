@@ -162,11 +162,11 @@ run "invalid_key_shared" {
 
   expect_failures = [output.credentials]
 }
-run "invalid_keys_empty" {
+run "invalid_keys_repeat" {
   command = plan
 
   variables {
-    register  = yamldecode(file("../../../examples/secrets/invalid/keys-empty.yml"))
+    register  = yamldecode(file("../../../examples/secrets/invalid/keys-repeat.yml"))
     inventory = jsondecode(file("../../../examples/secrets/invalid/inventory.json"))
   }
 
@@ -304,6 +304,36 @@ run "invalid_unused" {
 }
 
 # A key stored in two places: "one secret, one file".
+run "invalid_accounts_empty" {
+  command = plan
+
+  variables {
+    register  = yamldecode(file("../../../examples/secrets/invalid/accounts-empty.yml"))
+    inventory = jsondecode(file("../../../examples/secrets/invalid/inventory.json"))
+  }
+
+  expect_failures = [output.issuers]
+}
+run "invalid_text_number" {
+  command = plan
+
+  variables {
+    register  = yamldecode(file("../../../examples/secrets/invalid/text-number.yml"))
+    inventory = jsondecode(file("../../../examples/secrets/invalid/inventory.json"))
+  }
+
+  expect_failures = [output.people]
+}
+run "invalid_text_empty" {
+  command = plan
+
+  variables {
+    register  = yamldecode(file("../../../examples/secrets/invalid/text-empty.yml"))
+    inventory = jsondecode(file("../../../examples/secrets/invalid/inventory.json"))
+  }
+
+  expect_failures = [output.people]
+}
 run "inventory_two_locations" {
   command = plan
 
@@ -355,24 +385,25 @@ run "also" {
   }
   assert {
     condition = jsonencode(output.credentials["netbird_sync_rotating"]) == jsonencode({
-      issuer  = "netbird"
-      account = "sync"
-      kind    = "service"
-      person  = null
-      label   = "rotating"
-      scope   = "read-only"
-      expires = "2027-03-01"
-      checked = null
-      keys    = []
-      url     = "https://netbird.example.com"
-      renew   = "rotates itself: tofu apply"
-      stored  = [{ key = "netbird_sync_rotating", location = "tofu state: netbird_token.sync", changed = null, update = null }]
-      changed = null
+      issuer    = "netbird"
+      account   = "sync"
+      kind      = "service"
+      person    = null
+      label     = "rotating"
+      scope     = "read-only"
+      expires   = "2027-03-01"
+      checked   = null
+      keys      = []
+      url       = "https://netbird.example.com"
+      renew     = "rotates itself: tofu apply"
+      stored    = [{ key = "netbird_sync_rotating", location = "tofu state: netbird_token.sync", changed = null, update = null }]
+      changed   = null
+      automatic = false
     })
     error_message = "netbird_sync_rotating differs: ${jsonencode(output.credentials["netbird_sync_rotating"])}"
   }
   assert {
-    condition     = output.credentials["netbird_setup_key"].account == null && output.credentials["netbird_setup_key"].expires == "2026-12-20"
+    condition     = output.credentials["netbird_setup_key"].account == null && output.credentials["netbird_setup_key"].expires == "2026-12-20" && output.credentials["netbird_setup_key"].automatic
     error_message = "netbird_setup_key differs: ${jsonencode(output.credentials["netbird_setup_key"])}"
   }
 }
@@ -434,4 +465,114 @@ run "also_uses_issuer" {
     inventory = jsondecode(file("../../../examples/secrets/invalid/inventory.json"))
     also      = { made_by_tofu = { issuer = "netbird", account = "sync", label = "tofu", expires = "never" } }
   }
+}
+
+run "also_unknown_key" {
+  command = plan
+
+  variables {
+    register  = yamldecode(file("../../../examples/secrets/secrets/register.yml"))
+    inventory = jsondecode(file("../../../examples/secrets/inventory.json"))
+    also      = { netbird_setup_key = { issuer = "netbird", expires = "2027-03-01", lable = "hosts" } }
+  }
+
+  expect_failures = [output.people]
+}
+
+run "also_automatic_no_boolean" {
+  command = plan
+
+  variables {
+    register  = yamldecode(file("../../../examples/secrets/secrets/register.yml"))
+    inventory = jsondecode(file("../../../examples/secrets/inventory.json"))
+    also      = { netbird_setup_key = { issuer = "netbird", expires = "2027-03-01", automatic = "yes" } }
+  }
+
+  expect_failures = [output.credentials]
+}
+
+# A timestamp is cut back to its date; anything else that is no date is not.
+run "also_expires_no_timestamp" {
+  command = plan
+
+  variables {
+    register  = yamldecode(file("../../../examples/secrets/secrets/register.yml"))
+    inventory = jsondecode(file("../../../examples/secrets/inventory.json"))
+    also      = { netbird_setup_key = { issuer = "netbird", expires = "2027-03-01Tgarbage" } }
+  }
+
+  expect_failures = [output.credentials]
+}
+
+# Entries of the wrong shape fail a rule, not the plan, and with the rules
+# off every output still evaluates: lookups need that.
+run "wrong_shapes" {
+  command = plan
+
+  variables {
+    register = {
+      schema      = 1
+      people      = "alex"
+      issuers     = { self = "expires never", cloud = { accounts = { production = { kind = "service" } } } }
+      credentials = { API_TOKEN = null, DB_PASSWORD = { issuer = "cloud", keys = "DB_PASSWORD" } }
+    }
+    inventory = jsondecode(file("../../../examples/secrets/invalid/inventory.json"))
+    also      = { broken = "soon", gaps = {} }
+  }
+
+  expect_failures = [output.people, output.issuers, output.credentials]
+}
+
+run "wrong_shapes_without_the_rules" {
+  command = plan
+
+  variables {
+    enforce = false
+    register = {
+      schema      = 1
+      people      = "alex"
+      issuers     = { self = "expires never", cloud = { accounts = { production = { kind = "service" } } } }
+      credentials = { API_TOKEN = null, DB_PASSWORD = { issuer = "cloud", keys = "DB_PASSWORD" } }
+    }
+    inventory = jsondecode(file("../../../examples/secrets/invalid/inventory.json"))
+    also      = { broken = "soon", gaps = {} }
+  }
+
+  assert {
+    condition     = length(output.credentials) == 4
+    error_message = "credentials: ${jsonencode(output.credentials)}"
+  }
+}
+
+# A label or a scope that happens to be a date stays one; braces that are no
+# placeholder are text.
+run "dates_and_braces_as_text" {
+  command = plan
+
+  variables {
+    register  = yamldecode("{schema: 1, issuers: {cloud: {renew: \"awk '{print $1}' $${HOME}/x {{ path }} {} {label}\", accounts: {production: {kind: service}}}, self: {expires: never}}, credentials: {API_TOKEN: {issuer: cloud, account: production, label: 2026-06-01, scope: 2026-07-01, expires: 2027-06-01, checked: 2026-06-01}, DB_PASSWORD: {issuer: self}}}")
+    inventory = jsondecode(file("../../../examples/secrets/invalid/inventory.json"))
+  }
+
+  assert {
+    condition     = output.credentials["API_TOKEN"].label == "2026-06-01" && output.credentials["API_TOKEN"].scope == "2026-07-01"
+    error_message = "label and scope: ${jsonencode(output.credentials["API_TOKEN"])}"
+  }
+  assert {
+    condition     = output.credentials["API_TOKEN"].renew == "awk '{print $1}' $${HOME}/x {{ path }} {} 2026-06-01"
+    error_message = "renew: ${output.credentials["API_TOKEN"].renew}"
+  }
+}
+
+# The inventory comes from a module; a `changed` that is no date would switch
+# off the rule that compares it, so it fails here.
+run "inventory_changed_no_date" {
+  command = plan
+
+  variables {
+    register  = yamldecode(file("../../../examples/secrets/invalid/checked-stale.yml"))
+    inventory = [{ key = "API_TOKEN", location = "secrets/app.enc.env", changed = "2026-06-01T09:00:00Z" }]
+  }
+
+  expect_failures = [var.inventory]
 }

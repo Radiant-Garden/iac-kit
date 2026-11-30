@@ -8,9 +8,13 @@ output "candidates" {
 }
 
 output "files" {
-  description = "The SOPS files by path: format, keys (top level, sorted) and age recipients (sorted)."
+  description = "The SOPS files by path: `format`, `keys` (the top-level keys that hold secrets, sorted), `plain` (those left unencrypted on purpose) and age `recipients` (sorted)."
   value       = local.files
 
+  precondition {
+    condition     = !var.enforce || length(local.rule_config) == 0
+    error_message = "Secrets: .sops.yaml can't be read: ${join("; ", local.rule_config)}."
+  }
   precondition {
     condition     = !var.enforce || length(local.rule_unsupported) == 0
     error_message = "Secrets: only dotenv, YAML and JSON SOPS files are supported: ${join(", ", local.rule_unsupported)}."
@@ -38,6 +42,6 @@ output "files" {
 }
 
 output "inventory" {
-  description = "One entry per key: `{ key, location, changed, update }`, the input of the secrets module. `location` is the file, `update` the command that edits it."
+  description = "One entry per key that holds a secret: `{ key, location, changed, update }`, the input of the secrets module. `location` is the file, `update` the command that edits it."
   value       = local.inventory
 }

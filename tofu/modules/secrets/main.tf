@@ -15,7 +15,9 @@
 #
 # yamldecode() turns an unquoted date (2027-06-01) into a timestamp
 # ("2027-06-01T00:00:00Z"); dates are cut back to YYYY-MM-DD, so quoted and
-# unquoted dates both work.
+# unquoted dates both work, also where a label or a scope happens to be one.
+# An unquoted number or boolean is not a string and is reported: 007 would
+# silently become 7.
 
 locals {
   raw             = var.register
@@ -30,15 +32,18 @@ locals {
     issuer     = ["url", "renew", "expires", "accounts"]
     account    = ["kind", "person"]
     credential = ["keys", "issuer", "account", "label", "scope", "expires", "checked", "renew"]
+    also       = ["issuer", "expires", "account", "label", "scope", "location", "renew", "automatic"]
   }
   required_keys = {
     register   = ["schema", "issuers", "credentials"]
     account    = ["kind"]
     credential = ["issuer"]
+    also       = ["issuer", "expires"]
   }
 
   issuer_names     = can(keys(local.raw_issuers)) ? sort(keys(local.raw_issuers)) : []
   credential_names = can(keys(local.raw_credentials)) ? sort(keys(local.raw_credentials)) : []
+  also_names       = can(keys(var.also)) ? sort(keys(var.also)) : []
   account_names = {
     for i in local.issuer_names : i =>
     can(keys(local.raw_issuers[i].accounts)) ? sort(keys(local.raw_issuers[i].accounts)) : []
@@ -47,11 +52,21 @@ locals {
   rule_schema_version = try(local.raw.schema, null) == 1
   rule_not_maps = concat(
     [for k in ["issuers", "credentials"] : k if try(local.raw[k], null) != null && !can(keys(local.raw[k]))],
+    [for i in local.issuer_names : "issuers.${i}" if local.raw_issuers[i] != null && !can(keys(local.raw_issuers[i]))],
     [
       for i in local.issuer_names : "issuers.${i}.accounts"
       if try(local.raw_issuers[i].accounts, null) != null && !can(keys(local.raw_issuers[i].accounts))
     ],
+    [for c in local.credential_names : "credentials.${c}" if !can(keys(local.raw_credentials[c]))],
+    can(keys(var.also)) ? [] : ["also"],
+    [for a in local.also_names : "also.${a}" if !can(keys(var.also[a]))],
   )
+  # `accounts: {}` would read as "this issuer has no accounts" and switch off
+  # what an issuer with accounts asks of its credentials.
+  rule_empty_accounts = [
+    for i in local.issuer_names : "issuers.${i}.accounts"
+    if try(local.raw_issuers[i].accounts, null) != null && can(keys(local.raw_issuers[i].accounts)) && length(local.account_names[i]) == 0
+  ]
 
   objects = concat(
     [{ path = "register", kind = "register", value = local.raw }],
@@ -63,6 +78,7 @@ locals {
       ]
     ]),
     [for c in local.credential_names : { path = "credentials.${c}", kind = "credential", value = local.raw_credentials[c] }],
+    [for a in local.also_names : { path = "also.${a}", kind = "also", value = var.also[a] }],
   )
   rule_unknown_keys = flatten([
     for o in local.objects : [
@@ -77,7 +93,40 @@ locals {
 
   # ── People, issuers, accounts ──────────────────────────────────────────────
 
-  people               = [for p in try(local.raw.people[*], []) : p == null ? local.null_s : tostring(p)]
+  people         = [for p in try(local.raw.people[*], []) : p == null ? local.null_s : tostring(p)]
+  people_is_list = try(local.raw.people, null) == null || (can(length(local.raw.people)) && !can(keys(local.raw.people)) && !can(tostring(local.raw.people)))
+
+  # Names and one-line texts. A name with a line break or a tab would break
+  # every table and the calendar; a number or a boolean was meant as text and
+  # has already lost its form (007 is 7). renew may have several lines.
+  texts = concat(
+    [for i, p in try(local.raw.people[*], []) : { path = "people[${i}]", value = p, lines = false }],
+    [for i in local.issuer_names : { path = "issuers: ${jsonencode(i)}", value = i, lines = false }],
+    flatten([for i in local.issuer_names : [
+      for a in local.account_names[i] : { path = "issuers.${i}.accounts: ${jsonencode(a)}", value = a, lines = false }
+    ]]),
+    [for c in local.credential_names : { path = "credentials: ${jsonencode(c)}", value = c, lines = false }],
+    [for a in local.also_names : { path = "also: ${jsonencode(a)}", value = a, lines = false }],
+    flatten([for i in local.issuer_names : [
+      for k in ["url", "renew"] : { path = "issuers.${i}.${k}", value = local.raw_issuers[i][k], lines = k == "renew" }
+      if try(local.raw_issuers[i][k], null) != null
+    ]]),
+    flatten([for c in local.credential_names : [
+      for k in ["account", "label", "scope", "renew"] : { path = "credentials.${c}.${k}", value = local.raw_credentials[c][k], lines = k == "renew" }
+      if try(local.raw_credentials[c][k], null) != null
+    ]]),
+    flatten([for a in local.also_names : [
+      for k in ["issuer", "account", "label", "scope", "location", "renew"] : { path = "also.${a}.${k}", value = var.also[a][k], lines = k == "renew" }
+      if try(var.also[a][k], null) != null
+    ]]),
+  )
+  rule_bad_texts = concat(
+    local.people_is_list ? [] : ["people (a list)"],
+    [
+      for t in local.texts : t.path
+      if !startswith(jsonencode(t.value), "\"") || try(trimspace(t.value) == "" || (!t.lines && length(regexall("[\\t\\r\\n]", t.value)) > 0), true)
+    ],
+  )
   rule_repeated_people = [for p in distinct(local.people) : p if length([for q in local.people : q if q == p]) > 1]
 
   accounts = flatten([
@@ -128,7 +177,9 @@ locals {
   # only where the issuer has accounts: a credential of an issuer without
   # accounts has neither.
   placeholders = { for i in local.issuer_names : i => length(local.account_names[i]) > 0 ? ["account", "label", "name", "keys"] : ["name", "keys"] }
-  placeholder  = "\\{([^{}]*)\\}"
+  # A placeholder is a lower-case word in braces; any other brace is text
+  # (a shell command, a template of another tool).
+  placeholder = "\\{([a-z]+)\\}"
   rule_placeholders = concat(
     flatten([
       for i in local.issuer_names : [
@@ -150,14 +201,17 @@ locals {
     for c in local.credential_names : {
       name       = c
       keys_given = try(local.raw_credentials[c].keys, null) != null
-      keys_list  = [for k in try(local.raw_credentials[c].keys[*], []) : k == null ? local.null_s : tostring(k)]
-      issuer     = tostring(try(local.raw_credentials[c].issuer, null))
-      account    = tostring(try(local.raw_credentials[c].account, null))
-      label      = tostring(try(local.raw_credentials[c].label, null))
-      scope      = tostring(try(local.raw_credentials[c].scope, null))
-      expires    = tostring(try(local.raw_credentials[c].expires, null))
-      checked    = tostring(try(local.raw_credentials[c].checked, null))
-      renew      = tostring(try(local.raw_credentials[c].renew, null))
+      keys_list_ok = try(local.raw_credentials[c].keys, null) == null || (
+        can(length(local.raw_credentials[c].keys)) && !can(keys(local.raw_credentials[c].keys)) && !can(tostring(local.raw_credentials[c].keys))
+      )
+      keys_list = [for k in try(local.raw_credentials[c].keys[*], []) : k == null ? local.null_s : tostring(k)]
+      issuer    = tostring(try(local.raw_credentials[c].issuer, null))
+      account   = tostring(try(local.raw_credentials[c].account, null))
+      label     = tostring(try(local.raw_credentials[c].label, null))
+      scope     = tostring(try(local.raw_credentials[c].scope, null))
+      expires   = tostring(try(local.raw_credentials[c].expires, null))
+      checked   = tostring(try(local.raw_credentials[c].checked, null))
+      renew     = tostring(try(local.raw_credentials[c].renew, null))
     }
   ]
 
@@ -168,10 +222,11 @@ locals {
     for c in local.credentials_raw : {
       name    = c.name
       keys    = c.keys_given ? c.keys_list : tolist([c.name])
+      keys_ok = c.keys_list_ok
       issuer  = c.issuer == null ? local.null_s : c.issuer
       account = c.account
-      label   = c.label
-      scope   = c.scope
+      label   = c.label == null ? null : try(regex(local.timestamp, c.label)[0], c.label)
+      scope   = c.scope == null ? null : try(regex(local.timestamp, c.scope)[0], c.scope)
       # Its own way to renew, instead of the issuer's.
       renew_own = c.renew
       # null when not given; "" when given empty, so the date rule reports it.
@@ -243,13 +298,14 @@ locals {
     ],
     [
       for a in local.also_list : "also.${a.name}.expires: ${a.expires}"
-      if a.expires != "never" && !(length(regexall(local.date, a.expires)) > 0 && can(timeadd("${a.expires}T00:00:00Z", "0s")))
+      if a.expires != "" && a.expires != "never" && !(length(regexall(local.date, a.expires)) > 0 && can(timeadd("${a.expires}T00:00:00Z", "0s")))
     ],
   )
 
   rule_bad_keys = [
     for c in local.credentials_list : c.name
-    if length(c.keys) == 0 || length(distinct(c.keys)) != length(c.keys) || contains(c.keys, local.null_s) || contains(c.keys, "")
+    if !c.keys_ok || length(c.keys) == 0 || length(distinct(c.keys)) != length(c.keys) || contains(c.keys, local.null_s) ||
+    anytrue([for k in c.keys : trimspace(k) == "" || length(regexall("[\\t\\r\\n]", k)) > 0])
   ]
   key_owners = {
     for pair in flatten([for c in local.credentials_list : [for k in distinct(c.keys) : { key = k, name = c.name }]]) :
@@ -270,22 +326,46 @@ locals {
   # What OpenTofu makes and rotates is in no store, so it has no key and no
   # entry in the register; the root that makes it describes it (var.also). A
   # timestamp is cut back to its date.
-  also_list = [
-    for name in sort(keys(var.also)) : {
-      name     = name
-      issuer   = var.also[name].issuer == null ? local.null_s : var.also[name].issuer
-      account  = var.also[name].account
-      label    = var.also[name].label
-      scope    = var.also[name].scope
-      expires  = var.also[name].expires == null ? "" : try(regex("^([0-9]{4}-[0-9]{2}-[0-9]{2})T", var.also[name].expires)[0], var.also[name].expires)
-      location = var.also[name].location
-      renew    = var.also[name].renew
+  also_raw = [
+    for name in local.also_names : {
+      name      = name
+      issuer    = try(tostring(var.also[name].issuer), null)
+      account   = try(tostring(var.also[name].account), null)
+      label     = try(tostring(var.also[name].label), null)
+      scope     = try(tostring(var.also[name].scope), null)
+      expires   = try(tostring(var.also[name].expires), null)
+      location  = try(tostring(var.also[name].location), null)
+      renew     = try(tostring(var.also[name].renew), null)
+      automatic = try(var.also[name].automatic, null)
     }
   ]
-  # `show` finds a credential by its name or by one of its keys.
-  rule_also_names = [
-    for a in local.also_list : a.name if contains(local.credential_names, a.name) || contains(keys(local.key_owners), a.name)
+  also_list = [
+    for a in local.also_raw : {
+      name    = a.name
+      issuer  = a.issuer == null ? local.null_s : a.issuer
+      account = a.account
+      label   = a.label
+      scope   = a.scope
+      # A timestamp (what time_rotating gives) is cut back to its date.
+      expires  = a.expires == null ? "" : can(formatdate("YYYY", a.expires)) ? substr(a.expires, 0, 10) : a.expires
+      location = a.location
+      renew    = a.renew
+      # Renewed without anybody doing it by hand: `due` leaves it out until
+      # it is overdue.
+      automatic = try(tobool(a.automatic), false) == true
+    }
   ]
+  rule_also = concat(
+    # `show` finds a credential by its name or by one of its keys.
+    [
+      for a in local.also_list : "${a.name} has the name of a credential or a key in the register"
+      if contains(local.credential_names, a.name) || contains(keys(local.key_owners), a.name)
+    ],
+    [
+      for a in local.also_raw : "${a.name}.automatic is true or false"
+      if a.automatic != null && !contains(["true", "false"], jsonencode(a.automatic))
+    ],
+  )
 
   # ── Register against inventory ─────────────────────────────────────────────
 
@@ -323,19 +403,20 @@ locals {
 
   credentials_also = {
     for a in local.also_list : a.name => {
-      issuer  = a.issuer
-      account = a.account
-      kind    = try(local.issuers[a.issuer].accounts[a.account].kind, null)
-      person  = try(local.issuers[a.issuer].accounts[a.account].person, null)
-      label   = a.label
-      scope   = a.scope
-      expires = a.expires
-      checked = null
-      keys    = []
-      url     = try(local.issuers[a.issuer].url, null)
-      renew   = a.renew
-      stored  = [for l in a.location[*] : { key = a.name, location = l, changed = null, update = null }]
-      changed = null
+      issuer    = a.issuer
+      account   = a.account
+      kind      = try(local.issuers[a.issuer].accounts[a.account].kind, null)
+      person    = try(local.issuers[a.issuer].accounts[a.account].person, null)
+      label     = a.label
+      scope     = a.scope
+      expires   = a.expires
+      checked   = null
+      keys      = []
+      url       = try(local.issuers[a.issuer].url, null)
+      renew     = a.renew
+      stored    = [for l in a.location[*] : { key = a.name, location = l, changed = null, update = null }]
+      changed   = null
+      automatic = a.automatic
     }
   }
 
@@ -361,7 +442,8 @@ locals {
           for e in try(local.stored[k], []) : { key = k, location = e.location, changed = e.changed, update = e.update }
         ]
       ])
-      changed = local.changed[c.name]
+      changed   = local.changed[c.name]
+      automatic = false
     }
   }
 }
