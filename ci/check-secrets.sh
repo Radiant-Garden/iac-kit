@@ -485,6 +485,8 @@ restore
 sed 's#path_regex: .*#path_regex: ^(secrets/|group_vars/|[.]sops[.]yaml$)#' "$copy/.sops.yaml" >"$tmp/sops" && cp "$tmp/sops" "$copy/.sops.yaml"
 try check
 is "a wide rule does not ask the register or .sops.yaml to be encrypted" 0 out "ok: 7 credentials"
+try -f "$tmp/link/secrets/register.yml" --root "$copy" check
+is "...also when the register is named through a symbolic link" 0 out "ok: 7 credentials"
 restore
 
 # A key that only the SOPS file and the register mention is probably left
