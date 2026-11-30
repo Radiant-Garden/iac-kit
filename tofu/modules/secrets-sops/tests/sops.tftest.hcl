@@ -413,3 +413,123 @@ run "no_rules_at_all" {
     error_message = "candidates: ${jsonencode(output.candidates)}"
   }
 }
+
+# A value JSON can't hold: the file is read, and the value is a plain number.
+run "infinity" {
+  command = plan
+
+  variables {
+    paths    = ["vars/all.sops.yaml"]
+    marked   = []
+    contents = { "vars/all.sops.yaml" = "db_password: ENC[x]\ntimeout_unencrypted: .inf\nsops:\n    age:\n        - recipient: age1aaa\n    mac: ENC[z]\n" }
+  }
+
+  assert {
+    condition     = output.files["vars/all.sops.yaml"].keys == tolist(["db_password"])
+    error_message = "files: ${jsonencode(output.files)}"
+  }
+}
+
+# Under encrypted_regex the suffix exempts nothing: a plain value below a key
+# the expression names is plain, whatever its own key is called.
+run "plain_value_nested_under_encrypted_regex" {
+  command = plan
+
+  variables {
+    paths    = ["vars/all.sops.yaml"]
+    marked   = []
+    contents = { "vars/all.sops.yaml" = "data:\n    thing_unencrypted: plain\n    other: ENC[x]\nsops:\n    age:\n        - recipient: age1aaa\n    encrypted_regex: ^data$\n    mac: ENC[z]\n" }
+  }
+
+  expect_failures = [output.files]
+}
+
+run "plain_boolean_under_encrypted_suffix" {
+  command = plan
+
+  variables {
+    paths    = ["vars/all.sops.yaml"]
+    marked   = []
+    contents = { "vars/all.sops.yaml" = "db_secret: true\nhost: db.example.org\nsops:\n    age:\n        - recipient: age1aaa\n    encrypted_suffix: _secret\n    mac: ENC[z]\n" }
+  }
+
+  expect_failures = [output.files]
+}
+
+run "plain_value_outside_unencrypted_regex" {
+  command = plan
+
+  variables {
+    paths    = ["vars/all.sops.yaml"]
+    marked   = []
+    contents = { "vars/all.sops.yaml" = "host: db.example.org\ndb_password: hunter2\nsops:\n    age:\n        - recipient: age1aaa\n    unencrypted_regex: ^host$\n    mac: ENC[z]\n" }
+  }
+
+  expect_failures = [output.files]
+}
+
+# What the other settings leave plain is fine and no secret: a suffix of the
+# file's own (also one that JSON writes differently), and a text that only
+# quotes what an encrypted value looks like.
+run "plain_on_purpose_by_other_settings" {
+  command = plan
+
+  variables {
+    paths  = ["a.sops.yaml", "b.sops.yaml", "c.sops.yaml"]
+    marked = []
+    config = { creation_rules = [{ path_regex = "\\.sops\\.yaml$", age = "age1aaa" }] }
+    contents = {
+      "a.sops.yaml" = "db_secret: ENC[x]\nhost: db.example.org\nsops:\n    age:\n        - recipient: age1aaa\n    encrypted_suffix: _secret\n    mac: ENC[z]\n"
+      "b.sops.yaml" = "db_password: ENC[x]\ndb:\n    user: ENC[y]\n    \"host_<p>\": db.example.org\nsops:\n    age:\n        - recipient: age1aaa\n    unencrypted_suffix: _<p>\n    mac: ENC[z]\n"
+      "c.sops.yaml" = "db_password: ENC[x]\nnote_unencrypted: 'a value looks like \"ENC[AES256_GCM,...]\"'\nsops:\n    age:\n        - recipient: age1aaa\n    mac: ENC[z]\n"
+    }
+  }
+
+  assert {
+    condition     = output.files["a.sops.yaml"].keys == tolist(["db_secret"]) && output.files["b.sops.yaml"].keys == tolist(["db", "db_password"]) && output.files["c.sops.yaml"].keys == tolist(["db_password"])
+    error_message = "files: ${jsonencode(output.files)}"
+  }
+}
+
+# Key groups without an age recipient: the rule's own age is still ignored.
+run "key_groups_without_age" {
+  command = plan
+
+  variables {
+    config   = { creation_rules = [{ path_regex = "\\.sops\\.yaml$", age = "age1stray", key_groups = [{ pgp = ["ABCDEF"] }] }] }
+    paths    = ["vars/all.sops.yaml"]
+    marked   = []
+    contents = { "vars/all.sops.yaml" = "db_password: ENC[x]\nsops:\n    pgp:\n        - fp: ABCDEF\n    mac: ENC[z]\n" }
+  }
+
+  assert {
+    condition     = length(output.files["vars/all.sops.yaml"].recipients) == 0
+    error_message = "files: ${jsonencode(output.files)}"
+  }
+}
+
+run "config_rule_no_map" {
+  command = plan
+
+  variables {
+    config   = { creation_rules = ["secrets/.*"] }
+    paths    = ["README.md"]
+    marked   = []
+    contents = {}
+  }
+
+  expect_failures = [output.files]
+}
+
+run "config_path_regex_no_text" {
+  command = plan
+
+  variables {
+    config   = { creation_rules = [{ path_regex = ["secrets/.*"], age = "age1aaa" }] }
+    paths    = ["README.md"]
+    marked   = []
+    contents = {}
+  }
+
+  expect_failures = [output.files]
+}

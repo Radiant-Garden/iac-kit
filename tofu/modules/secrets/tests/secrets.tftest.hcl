@@ -303,7 +303,6 @@ run "invalid_unused" {
   expect_failures = [output.issuers]
 }
 
-# A key stored in two places: "one secret, one file".
 run "invalid_accounts_empty" {
   command = plan
 
@@ -334,6 +333,7 @@ run "invalid_text_empty" {
 
   expect_failures = [output.people]
 }
+# A key stored in two places: "one secret, one file".
 run "inventory_two_locations" {
   command = plan
 
@@ -575,4 +575,152 @@ run "inventory_changed_no_date" {
   }
 
   expect_failures = [var.inventory]
+}
+
+# A register without issuers (or with the key misspelt) fails the rule that
+# says so, and with the rules off the lookups still evaluate.
+run "no_issuers" {
+  command = plan
+
+  variables {
+    register  = { schema = 1, people = ["alex"], isuers = {} }
+    inventory = []
+  }
+
+  expect_failures = [output.people]
+}
+
+run "no_issuers_without_the_rules" {
+  command = plan
+
+  variables {
+    enforce   = false
+    register  = { schema = 1, people = ["alex"] }
+    inventory = []
+  }
+
+  assert {
+    condition     = length(output.credentials) == 0 && length(output.issuers) == 0
+    error_message = "outputs: ${jsonencode(output.credentials)} ${jsonencode(output.issuers)}"
+  }
+}
+
+# One fault each, so each of these rules has a run that only it fails.
+run "issuer_no_map" {
+  command = plan
+
+  variables {
+    register  = yamldecode("{schema: 1, issuers: {self: expires never}, credentials: {API_TOKEN: {issuer: self, expires: never}, DB_PASSWORD: {issuer: self, expires: never}}}")
+    inventory = jsondecode(file("../../../examples/secrets/invalid/inventory.json"))
+  }
+
+  expect_failures = [output.people]
+}
+
+run "people_no_list" {
+  command = plan
+
+  variables {
+    register  = yamldecode("{schema: 1, people: {alex: true}, issuers: {self: {expires: never}}, credentials: {API_TOKEN: {issuer: self}, DB_PASSWORD: {issuer: self}}}")
+    inventory = jsondecode(file("../../../examples/secrets/invalid/inventory.json"))
+  }
+
+  expect_failures = [output.people]
+}
+
+run "text_of_two_lines" {
+  command = plan
+
+  variables {
+    register  = yamldecode("{schema: 1, issuers: {self: {expires: never}}, credentials: {API_TOKEN: {issuer: self, scope: \"one\\ntwo\"}, DB_PASSWORD: {issuer: self}}}")
+    inventory = jsondecode(file("../../../examples/secrets/invalid/inventory.json"))
+  }
+
+  expect_failures = [output.people]
+}
+
+# ...but a block scalar ends in a line end and is one line all the same, and
+# a value YAML reads as infinity is reported, not a crash.
+run "text_as_a_block_scalar" {
+  command = plan
+
+  variables {
+    register  = yamldecode("schema: 1\nissuers:\n  self:\n    expires: never\ncredentials:\n  API_TOKEN:\n    issuer: self\n    scope: >\n      one line\n  DB_PASSWORD:\n    issuer: self\n")
+    inventory = jsondecode(file("../../../examples/secrets/invalid/inventory.json"))
+  }
+
+  assert {
+    condition     = output.credentials["API_TOKEN"].scope == "one line"
+    error_message = "scope: ${jsonencode(output.credentials["API_TOKEN"].scope)}"
+  }
+}
+
+run "text_infinity" {
+  command = plan
+
+  variables {
+    register  = yamldecode("{schema: 1, issuers: {self: {expires: never}}, credentials: {API_TOKEN: {issuer: self, scope: .inf}, DB_PASSWORD: {issuer: self}}}")
+    inventory = jsondecode(file("../../../examples/secrets/invalid/inventory.json"))
+  }
+
+  expect_failures = [output.people]
+}
+
+run "keys_empty" {
+  command = plan
+
+  variables {
+    register  = yamldecode("{schema: 1, issuers: {self: {expires: never}}, credentials: {API_TOKEN: {issuer: self}, DB_PASSWORD: {issuer: self}, NOTHING: {issuer: self, keys: []}}}")
+    inventory = jsondecode(file("../../../examples/secrets/invalid/inventory.json"))
+  }
+
+  expect_failures = [output.credentials]
+}
+
+run "keys_no_list" {
+  command = plan
+
+  variables {
+    register  = yamldecode("{schema: 1, issuers: {self: {expires: never}}, credentials: {API_TOKEN: {issuer: self, keys: API_TOKEN}, DB_PASSWORD: {issuer: self}}}")
+    inventory = jsondecode(file("../../../examples/secrets/invalid/inventory.json"))
+  }
+
+  expect_failures = [output.credentials]
+}
+
+# An expiry that is empty or no text is no expiry.
+run "also_expires_empty" {
+  command = plan
+
+  variables {
+    register  = yamldecode(file("../../../examples/secrets/secrets/register.yml"))
+    inventory = jsondecode(file("../../../examples/secrets/inventory.json"))
+    also      = { netbird_setup_key = { issuer = "netbird", expires = "" } }
+  }
+
+  expect_failures = [output.people]
+}
+
+run "also_expires_a_list" {
+  command = plan
+
+  variables {
+    register  = yamldecode(file("../../../examples/secrets/secrets/register.yml"))
+    inventory = jsondecode(file("../../../examples/secrets/inventory.json"))
+    also      = { netbird_setup_key = { issuer = "netbird", expires = ["2027-03-01"] } }
+  }
+
+  expect_failures = [output.people]
+}
+
+run "also_no_map" {
+  command = plan
+
+  variables {
+    register  = yamldecode(file("../../../examples/secrets/secrets/register.yml"))
+    inventory = jsondecode(file("../../../examples/secrets/inventory.json"))
+    also      = { netbird_setup_key = "2027-03-01" }
+  }
+
+  expect_failures = [output.people]
 }

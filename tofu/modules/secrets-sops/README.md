@@ -54,8 +54,8 @@ everything before the first `=`, as SOPS reads it.
 
 Preconditions on `files`:
 
-- `.sops.yaml` can be read: `creation_rules` is a list, and every
-  `path_regex` is a regular expression (RE2, as in SOPS);
+- `.sops.yaml` can be read: `creation_rules` is a list of maps, and every
+  `path_regex` is a text and a regular expression (RE2, as in SOPS);
 - a file that a rule with `path_regex` covers is encrypted;
 - an encrypted file is covered by a rule;
 - its age recipients are those of its rule (the first rule that matches, as
@@ -75,7 +75,12 @@ that must be encrypted.
 - Formats: dotenv (`*.env`), YAML and JSON (`*.yaml`, `*.yml`, `*.json`). INI
   and binary SOPS files are reported as unsupported.
 - Keys are the top-level keys; a nested structure counts as one key.
-- One YAML document per file.
+- One YAML document per file, without merge keys (`<<`): `yamldecode()`
+  does not read them, and the file is reported as unreadable.
+- OpenTofu refuses a regular expression that mixes named and unnamed groups,
+  which SOPS accepts: such a `path_regex` is reported, and such an
+  `encrypted_regex` counts every key as meant to be encrypted.
+- Recipients are compared as one set: which key group one is in is not.
 - A file encrypted by comment (`encrypted_comment_regex`,
   `unencrypted_comment_regex`): which values are meant can't be seen once
   the file is decoded, so every key counts as a secret and no value is
@@ -85,6 +90,8 @@ that must be encrypted.
   values.
 - One `.sops.yaml`; a second one further down is not read, and its files are
   compared with the rules of the first.
+- `bin/secrets` does not read files inside a git submodule: a submodule is a
+  repository of its own.
 - Recipients are compared for age only; a rule without age recipients is not
   compared.
 - The MAC is not verified (that needs the key): a value changed by hand is

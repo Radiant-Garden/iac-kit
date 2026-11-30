@@ -23,28 +23,34 @@ locals {
   rules_is_list = local.raw_rules != null && can(length(local.raw_rules)) && !can(keys(local.raw_rules)) && !can(tostring(local.raw_rules))
 
   # `age` is a comma-separated string (or a list). With key groups SOPS
-  # ignores a rule's own `age`, so the groups' recipients are the rule's.
+  # ignores a rule's own `age`, so the groups' recipients are the rule's,
+  # also when the groups hold no age recipient at all.
   # An empty path_regex is no path_regex, as in SOPS.
   rules_read = [
     for r in try([for r in local.raw_rules : r if local.rules_is_list], []) : {
+      is_map     = can(keys(r))
+      regex_text = try(r.path_regex, null) == null || can(tostring(r.path_regex))
       path_regex = try(tostring(r.path_regex), null) == "" ? null : try(tostring(r.path_regex), null)
       age        = try(join(",", r.age), tostring(r.age), null)
+      has_groups = length(try(r.key_groups[*], [])) > 0
       groups     = flatten([for g in try(r.key_groups[*], []) : [for a in try(g.age[*], []) : try(tostring(a), "")]])
     }
   ]
   rules = [
     for r in local.rules_read : {
+      shape_ok   = r.is_map && r.regex_text
       path_regex = r.path_regex
       # RE2, as in SOPS. An expression that is none matches nothing here and
       # is reported.
       regex_ok = r.path_regex == null || can(regexall(r.path_regex == null ? "" : r.path_regex, ""))
       recipients = sort(distinct(compact(
-        length(r.groups) > 0 ? r.groups : [for s in split(",", r.age == null ? "" : r.age) : trimspace(s)]
+        r.has_groups ? r.groups : [for s in split(",", r.age == null ? "" : r.age) : trimspace(s)]
       )))
     }
   ]
   rule_config = concat(
     local.raw_rules != null && !local.rules_is_list ? ["creation_rules must be a list"] : [],
+    [for i, r in local.rules : "creation_rules[${i}] must be a map, with a text as path_regex" if !r.shape_ok],
     [for r in local.rules : "path_regex is not a regular expression (RE2): ${r.path_regex}" if !r.regex_ok],
   )
 
@@ -119,7 +125,8 @@ locals {
         [for a in try(doc.sops.age[*], []) : try(tostring(a.recipient), "?")],
         flatten([for g in try(doc.sops.key_groups[*], []) : [for a in try(g.age[*], []) : try(tostring(a.recipient), "?")]]),
       )))
-      values = { for k in try(keys(doc), []) : k => [jsonencode(doc[k])] if k != "sops" }
+      # A value JSON can't hold (.inf) is a number all the same.
+      values = { for k in try(keys(doc), []) : k => [try(jsonencode(doc[k]), "0")] if k != "sops" }
     }
   }
 
@@ -148,17 +155,20 @@ locals {
             d.settings.encrypted_suffix != null ? try(endswith(k, d.settings.encrypted_suffix), true) :
             !endswith(k, d.settings.unencrypted_suffix == null ? "_unencrypted" : d.settings.unencrypted_suffix)
           )
-          has_encrypted = anytrue([for t in texts : strcontains(t, "\"ENC[")])
+          has_encrypted = anytrue(flatten([for t in texts : [for s in regexall(local.json_string, t) : s[1] == "" && startswith(s[0], "ENC[")]]))
           # A plain value: a string that is not ENC[...] (SOPS leaves an empty
           # one as it is), a number or a boolean, at any depth. Below a key
-          # that is meant to be encrypted a nested key can still be exempt
-          # (by the suffix, or by unencrypted_regex); such a structure is not
-          # looked into.
+          # that is meant to be encrypted a nested key can still be exempt,
+          # by unencrypted_regex or, where the suffix is what decides, by the
+          # suffix; such a structure is not looked into. The suffix is
+          # looked for as JSON writes it.
           plain = anytrue([
             for t in texts : (
-              (startswith(t, "{") || startswith(t, "[")) && (
-                d.settings.unencrypted_regex != null ||
-                strcontains(t, "${d.settings.unencrypted_suffix == null ? "_unencrypted" : d.settings.unencrypted_suffix}\":")
+              (startswith(t, "{") || startswith(t, "[")) && d.settings.encrypted_regex == null && (
+                d.settings.unencrypted_regex != null || (
+                  d.settings.encrypted_suffix == null &&
+                  strcontains(t, "${trimsuffix(trimprefix(jsonencode(d.settings.unencrypted_suffix == null ? "_unencrypted" : d.settings.unencrypted_suffix), "\""), "\"")}\":")
+                )
               ) ? false :
               anytrue([for s in regexall(local.json_string, t) : s[1] == "" && s[0] != "" && !startswith(s[0], "ENC[")]) ||
               length(regexall("[0-9]|true|false", replace(t, "/\"(?:[^\"\\\\]|\\\\.)*\"/", ""))) > 0

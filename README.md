@@ -169,8 +169,8 @@ Two things come from outside the register, each in a fixed JSON format:
 
   A credential is found by its account and label. `audit` fails on one at the
   issuer that is not known here (on an account the register knows), on one
-  here that the issuer does not have, on two of the same account and label,
-  and on an expiry that differs by more than a day. Tokens on
+  here that the issuer does not have, on two of the same label on such an
+  account, and on an expiry that differs by more than a day. Tokens on
   other accounts are listed without failing. An issuer without a listing is
   shown as one to compare by hand, with the oldest `checked` of its
   credentials.

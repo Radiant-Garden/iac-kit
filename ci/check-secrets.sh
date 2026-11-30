@@ -107,7 +107,7 @@ commit 2026-06-01T12:00:00+00:00 example
 # are squeezed, so a needle does not depend on how wide `column` made a table.
 try() {
   local dir=$copy
-  if [[ $1 == -C ]]; then dir=$2; shift 2; fi
+  if [[ ${1:-} == -C ]]; then dir=$2; shift 2; fi
   rc=0
   out=$(cd "$dir" && "$secrets" "$@" 2>"$tmp/err") || rc=$?
   out=$(tr -s ' ' <<<"$out")
@@ -165,6 +165,10 @@ try due
 is "due is quiet when nothing expires soon" 0 out "nothing to renew within 30 days"
 try due 200
 is "due fails when something expires" 1 out "SYNC_NETBIRD_TOKEN 2027-06-01 in 182 days netbird"
+try due 182
+is "due counts the last day of the window" 1 out "in 182 days"
+try due 181
+is "...and not the day after it" 0 out "nothing to renew within 181 days"
 SECRETS_TODAY=2027-06-01 try due
 is "due counts the day of expiry as due" 1 out "in 0 days"
 SECRETS_TODAY=2027-06-03 try due
@@ -202,10 +206,31 @@ try --json check
 is "--json answers check in JSON" 0 out '"valid": true'
 try --json files
 is "--json answers files in JSON" 0 out '"format": "dotenv"'
+try --json list
+is "--json answers list in JSON" 0 out '"issuer": "netbird"'
+try --json person alex
+is "--json answers person in JSON" 0 out '"label": "pull"'
+lacks "...with that person's credentials only" out "SYNC_NETBIRD_TOKEN"
+try json -1
+is "a json filter may start with a dash" 0 out "-1"
+try --help
+is "--help prints the usage" 0 out "Commands:"
 try --json due 200
 is "--json keeps the exit status of due" 1 out '"days": 182'
 
-# Wrong usage is exit status 2, before anything is evaluated.
+# Wrong usage is exit status 2, before anything is evaluated: also where no
+# register is.
+try
+is "no command is refused" 2 err "Commands:"
+try --nope check
+is "an unknown option is refused" 2 err "unknown option --nope"
+try --also "" check
+is "an option with an empty value is refused" 2 err "--also needs a value"
+mkdir "$tmp/empty"
+try -C "$tmp/empty" show
+is "a missing argument is said before the register is looked for" 2 err "show needs an argument"
+try -C "$tmp/empty" due soon
+is "...and so is an argument that is no number" 2 err '"soon" is not a number of days'
 try check --json
 is "an option after the command is refused" 2 err "options go before the command: --json"
 try -f
@@ -214,10 +239,10 @@ try nope
 is "an unknown command is refused" 2 err "unknown command nope"
 try --json ics
 is "--json with ics is refused" 2 err "ics is a calendar file"
-try due soon
-is "due takes a number" 2 err '"soon" is not a number of days'
-try show
-is "show needs a name" 2 err "show needs an argument"
+try person
+is "person needs a name" 2 err "person needs an argument"
+try ics soon
+is "ics takes a number" 2 err '"soon" is not a number of days'
 try list more
 is "an argument too many is refused" 2 err "list takes no argument"
 try show a b
@@ -236,6 +261,23 @@ try -f "$tmp/elsewhere/register.yml" --root "$copy" check
 is "--root names the directory of .sops.yaml for a register outside it" 0 out "ok: 7 credentials"
 try -C "$tmp/elsewhere" -f register.yml check
 is "without --root a .sops.yaml is looked for above the register only" 2 err "no .sops.yaml at or above"
+ln -s "$copy" "$tmp/link"
+try -C "$tmp/link/secrets" -f register.yml check
+is "a symbolic link on the way to the repository changes nothing" 0 out "ok: 7 credentials"
+lacks "...and git still reads it" err "git can't read"
+
+# A register that can't be read breaks no rule: nothing can be answered.
+printf 'schema: 1\nissuers: [\n' >"$tmp/elsewhere/broken.yml"
+try -f "$tmp/elsewhere/broken.yml" --root "$copy" check
+is "a register that is no YAML can't be evaluated" 2 err "can't be evaluated"
+try -f "$tmp/elsewhere/broken.yml" --root "$copy" list
+is "...by a lookup either" 2 err "can't be evaluated"
+# One without issuers breaks rules, and the lookups still answer.
+printf 'schema: 1\npeople: [alex]\n' >"$tmp/elsewhere/bare.yml"
+try -f "$tmp/elsewhere/bare.yml" --root "$copy" check
+is "a register without issuers breaks a rule" 1 err "missing required keys: register.issuers, register.credentials"
+try -f "$tmp/elsewhere/bare.yml" --root "$copy" list
+is "...and a lookup still answers" 0 err "rule(s) are broken"
 
 # Credentials kept elsewhere: what OpenTofu makes and rotates.
 try --also also.json check
@@ -245,13 +287,18 @@ is "--also adds them to list, the timestamp cut to a date" 0 out "netbird_sync_r
 is "list marks one that renews itself" 0 out "netbird_setup_key netbird - - 2026-12-20 (19 days), renews itself"
 try --also also.json show netbird_setup_key
 is "show says where one is" 0 out "netbird_setup_key in tofu state: netbird_setup_key.hosts"
+is "show marks one that renews itself" 0 out "expires: 2026-12-20 (19 days), renews itself"
 try --also also.json due
 is "due leaves out one that renews itself" 0 out "nothing to renew within 30 days"
 try --also also.json due 100
 is "due has one that somebody has to renew" 1 out "netbird_sync_rotating 2027-03-01 in 90 days"
 lacks "due 100 still leaves out the one that renews itself" out "netbird_setup_key"
+SECRETS_TODAY=2026-12-20 try --also also.json due
+is "...also on the day it expires" 0 out "nothing to renew within 30 days"
 SECRETS_TODAY=2026-12-22 try --also also.json due
 is "due has one that renews itself once it is overdue" 1 out "netbird_setup_key 2026-12-20 expired 2 days ago, its renewal did not run"
+SECRETS_TODAY=2026-12-22 try --also also.json ics
+is "...and so has ics" 0 out "DTSTART;VALUE=DATE:20261220"
 try --also also.json ics
 is "ics has what somebody has to renew" 0 out "DTSTART;VALUE=DATE:20270301"
 lacks "ics has no event for one that renews itself" out "DTSTART;VALUE=DATE:20261220"
@@ -259,6 +306,8 @@ also() { printf '%s\n' "$1" >"$tmp/also.json"; }
 also '{"wiki_sso": {"issuer": "directory", "expires": "2027-03-01"}}'
 try --also "$tmp/also.json" check
 is "one of an undeclared issuer fails" 1 err "issuer must be declared under issuers: wiki_sso: directory"
+try --json --also "$tmp/also.json" check
+is "a failing check fails with --json too" 1 err "issuer must be declared under issuers"
 also '{"backup_s3_secret_key": {"issuer": "netbird", "expires": "2027-03-01"}}'
 try --also "$tmp/also.json" check
 is "one with a name of the register fails" 1 err "backup_s3_secret_key has the name of a credential or a key in the register"
@@ -276,6 +325,9 @@ try --also "$tmp/also.json" check
 is "one without an expiry fails" 1 err "missing required keys: also.netbird_setup_key.expires"
 try --also "$tmp/also.json" due
 is "...and the lookups still answer, with it as not stated" 1 out "netbird_setup_key unknown not stated"
+also '{"netbird_setup_key": {"issuer": "netbird", "expires": ""}}'
+try --also "$tmp/also.json" check
+is "one with an empty expiry fails" 1 err "also.netbird_setup_key.expires"
 also '{"netbird_setup_key": "2026-12-20"}'
 try --also "$tmp/also.json" check
 is "an entry of another shape fails a rule" 1 err "must be a map: also.netbird_setup_key"
@@ -309,6 +361,10 @@ is "a second credential of the same account and label fails" 1 out "sync rotatin
 listing "{\"netbird\": [$both, {\"account\": \"sync\", \"label\": null, \"expires\": null}]}"
 try --also also.json audit "$tmp/listing.json"
 is "a credential without a label there is not known here" 1 out "sync - - - not known here"
+listing "{\"netbird\": [$both, {\"account\": \"alex\", \"label\": \"laptop\"}, {\"account\": \"alex\", \"label\": \"laptop\"}, {\"account\": \"\", \"label\": \"nameless\"}]}"
+try --also also.json audit "$tmp/listing.json"
+is "what is on other accounts never fails, also twice or without an account" 0 out "- nameless - - other account"
+lacks "...and is not called twice" out "twice at the issuer"
 listing '{"netbird": [{"account": "sync", "label": "rotating", "expires": "2027-03-01"}]}'
 try --also also.json audit "$tmp/listing.json"
 is "a credential that is not at the issuer fails" 1 out "sync sync-2026 - SYNC_NETBIRD_TOKEN not at the issuer"
@@ -349,6 +405,25 @@ try check
 is "...also when its name has a quote and a backslash" 1 err 'not encrypted: secrets/ne"w \ here.enc.env'
 restore
 
+# Many names with characters of several bytes: each is read whole.
+for n in 0 1 2 3 4 5 6 7 8 9; do
+  for m in 0 1 2 3 4 5 6 7 8 9 a b c d e; do printf 'X=plain\n' >"$copy/secrets/schlüssel-für-größe-$n$m.enc.env"; done
+done
+try check
+is "plain files with non-ASCII names are found" 1 err "secrets/schlüssel-für-größe-9e.enc.env"
+if [[ $(grep -o 'schlüssel-für-größe-[0-9][0-9a-e]\.enc\.env' <<<"$err" | sort -u | wc -l) -eq 150 ]]; then
+  echo "ok   ...all 150 of them, none with a broken character"
+else
+  fail "non-ASCII names were not all read whole: $err"
+fi
+restore
+
+printf 'X=plain\n' >"$copy/secrets/two
+lines.enc.env"
+try check
+is "a file name with a line break is refused" 2 err "a file name with a line break can't be read"
+restore
+
 printf 'EXTRA_TOKEN=ENC[x]\n' >>"$copy/secrets/controller.enc.env"
 try check
 is "a key without a credential fails" 1 err "no credential in the register: EXTRA_TOKEN (secrets/controller.enc.env)"
@@ -367,6 +442,17 @@ restore
 cp "$copy/group_vars/all.sops.yaml" "$copy/copy.yaml"
 try check
 is "an encrypted file outside the rules fails" 1 err "no rule in .sops.yaml covers them: copy.yaml"
+git -C "$copy" config submodule.recurse true
+try check
+is "...also with submodule.recurse set, which git grep refuses otherwise" 1 err "no rule in .sops.yaml covers them: copy.yaml"
+git -C "$copy" config --unset submodule.recurse
+# A git that can't search: without the list of SOPS files nothing can be said.
+mkdir "$tmp/fakegit"
+real_git=$(command -v git)
+printf '#!/bin/sh\nfor a in "$@"; do if [ "$a" = "${FAIL_GIT:-}" ]; then echo "fatal: simulated" >&2; exit 128; fi; done\nexec "%s" "$@"\n' "$real_git" >"$tmp/fakegit/git"
+chmod +x "$tmp/fakegit/git"
+FAIL_GIT=grep PATH="$tmp/fakegit:$PATH" try check
+is "git grep failing is no 'ok'" 2 err "git grep failed"
 restore
 
 sed 's/^      age1[a-z0-9]*,$/      age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq,/' "$copy/.sops.yaml" >"$tmp/sops" && cp "$tmp/sops" "$copy/.sops.yaml"
@@ -409,12 +495,13 @@ is "check notes keys that nothing else mentions" 0 err "note: nothing outside th
 restore
 
 # Things around the repository that must not change the answer.
-printf 'gone\n' >"$copy/zzz.txt"
+printf 'GONE=plain\n' >"$copy/secrets/zzz.enc.env"
 commit 2026-06-01T12:00:00+00:00 "a file"
-rm "$copy/zzz.txt"
+rm "$copy/secrets/zzz.enc.env"
 try check
 is "a tracked file that is gone from disk is no file" 0 out "ok: 7 credentials"
-git -C "$copy" reset -q --hard
+git -C "$copy" rm -q --cached secrets/zzz.enc.env
+commit 2026-06-01T12:00:00+00:00 "the file is gone"
 git -C "$copy" config color.ui always
 try check
 is "git's colours stay out of the file names" 0 out "ok: 7 credentials"
@@ -448,17 +535,28 @@ is "...and the other keys of that file keep theirs" 0 out "unchanged since 2026-
 # What must not hide that: the caller's tofu settings, and a pull request
 # that calls the SOPS files binary.
 TF_CLI_ARGS_plan="-var enforce=false" try check
-is "the caller's TF_CLI_ARGS do not reach the evaluation" 1 err "SYNC_NETBIRD_TOKEN (changed 2026-09-01"
+is "the caller's TF_CLI_ARGS_plan does not reach the evaluation" 1 err "SYNC_NETBIRD_TOKEN (changed 2026-09-01"
+TF_CLI_ARGS="-var enforce=false" TF_WORKSPACE=prod try check
+is "...nor do TF_CLI_ARGS and TF_WORKSPACE" 1 err "SYNC_NETBIRD_TOKEN (changed 2026-09-01"
+# A diff driver that decrypts, as the SOPS manual sets one up: it must not
+# run, and the dates are read all the same.
+printf '#!/bin/sh\ntouch "%s"\ncat "$1"\n' "$tmp/textconv-ran" >"$tmp/textconv"
+chmod +x "$tmp/textconv"
+git -C "$copy" config diff.sopsdiffer.textconv "$tmp/textconv"
+printf '*.enc.env diff=sopsdiffer\n*.sops.yaml diff=sopsdiffer\n' >"$copy/.gitattributes"
+try check
+is "a diff driver for SOPS files does not hide the dates" 1 err "SYNC_NETBIRD_TOKEN (changed 2026-09-01"
+if [[ -e $tmp/textconv-ran ]]; then fail "the diff driver's textconv ran: nothing may be decrypted"; else echo "ok   ...and its textconv is not run"; fi
+rm "$copy/.gitattributes"
+git -C "$copy" config --unset diff.sopsdiffer.textconv
 printf '*.enc.env -diff\n' >"$copy/.gitattributes"
 try check
 is "a file that .gitattributes calls binary is still read" 1 err "SYNC_NETBIRD_TOKEN (changed 2026-09-01"
 rm "$copy/.gitattributes"
 
 # Where no date can be read, that is said: the rule is off, and not silently.
-git -C "$copy" config blame.ignoreRevsFile no-such-file
-try check
-is "git blame failing is said" 0 err "git blame failed"
-git -C "$copy" config --unset blame.ignoreRevsFile
+FAIL_GIT=blame PATH="$tmp/fakegit:$PATH" try check
+is "git blame failing is said, with git's reason" 0 err "git blame failed (fatal: simulated)"
 git clone -q --depth 1 "file://$copy" "$tmp/shallow"
 try -C "$tmp/shallow" check
 is "a shallow clone is said" 0 err "shallow clone: no dates of the last change"

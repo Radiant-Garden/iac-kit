@@ -52,7 +52,7 @@ locals {
   rule_schema_version = try(local.raw.schema, null) == 1
   rule_not_maps = concat(
     [for k in ["issuers", "credentials"] : k if try(local.raw[k], null) != null && !can(keys(local.raw[k]))],
-    [for i in local.issuer_names : "issuers.${i}" if local.raw_issuers[i] != null && !can(keys(local.raw_issuers[i]))],
+    [for i in local.issuer_names : "issuers.${i}" if try(local.raw_issuers[i], null) != null && !can(keys(local.raw_issuers[i]))],
     [
       for i in local.issuer_names : "issuers.${i}.accounts"
       if try(local.raw_issuers[i].accounts, null) != null && !can(keys(local.raw_issuers[i].accounts))
@@ -93,7 +93,7 @@ locals {
 
   # ── People, issuers, accounts ──────────────────────────────────────────────
 
-  people         = [for p in try(local.raw.people[*], []) : p == null ? local.null_s : tostring(p)]
+  people         = [for p in try(local.raw.people[*], []) : p == null ? local.null_s : try(tostring(p), local.null_s)]
   people_is_list = try(local.raw.people, null) == null || (can(length(local.raw.people)) && !can(keys(local.raw.people)) && !can(tostring(local.raw.people)))
 
   # Names and one-line texts. A name with a line break or a tab would break
@@ -116,7 +116,7 @@ locals {
       if try(local.raw_credentials[c][k], null) != null
     ]]),
     flatten([for a in local.also_names : [
-      for k in ["issuer", "account", "label", "scope", "location", "renew"] : { path = "also.${a}.${k}", value = var.also[a][k], lines = k == "renew" }
+      for k in ["issuer", "expires", "account", "label", "scope", "location", "renew"] : { path = "also.${a}.${k}", value = var.also[a][k], lines = k == "renew" }
       if try(var.also[a][k], null) != null
     ]]),
   )
@@ -124,7 +124,7 @@ locals {
     local.people_is_list ? [] : ["people (a list)"],
     [
       for t in local.texts : t.path
-      if !startswith(jsonencode(t.value), "\"") || try(trimspace(t.value) == "" || (!t.lines && length(regexall("[\\t\\r\\n]", t.value)) > 0), true)
+      if !startswith(try(jsonencode(t.value), "0"), "\"") || try(trimspace(t.value) == "" || (!t.lines && length(regexall("[\\t\\r\\n]", trimspace(t.value))) > 0), true)
     ],
   )
   rule_repeated_people = [for p in distinct(local.people) : p if length([for q in local.people : q if q == p]) > 1]
@@ -204,7 +204,7 @@ locals {
       keys_list_ok = try(local.raw_credentials[c].keys, null) == null || (
         can(length(local.raw_credentials[c].keys)) && !can(keys(local.raw_credentials[c].keys)) && !can(tostring(local.raw_credentials[c].keys))
       )
-      keys_list = [for k in try(local.raw_credentials[c].keys[*], []) : k == null ? local.null_s : tostring(k)]
+      keys_list = [for k in try(local.raw_credentials[c].keys[*], []) : k == null ? local.null_s : try(tostring(k), local.null_s)]
       issuer    = tostring(try(local.raw_credentials[c].issuer, null))
       account   = tostring(try(local.raw_credentials[c].account, null))
       label     = tostring(try(local.raw_credentials[c].label, null))
@@ -225,8 +225,8 @@ locals {
       keys_ok = c.keys_list_ok
       issuer  = c.issuer == null ? local.null_s : c.issuer
       account = c.account
-      label   = c.label == null ? null : try(regex(local.timestamp, c.label)[0], c.label)
-      scope   = c.scope == null ? null : try(regex(local.timestamp, c.scope)[0], c.scope)
+      label   = c.label == null ? null : try(regex(local.timestamp, c.label)[0], trimspace(c.label))
+      scope   = c.scope == null ? null : try(regex(local.timestamp, c.scope)[0], trimspace(c.scope))
       # Its own way to renew, instead of the issuer's.
       renew_own = c.renew
       # null when not given; "" when given empty, so the date rule reports it.
@@ -240,7 +240,7 @@ locals {
 
   rule_unknown_issuers = concat(
     [for c in local.credentials_list : "${c.name}: ${c.issuer}" if !c.issuer_known && c.issuer != local.null_s],
-    [for a in local.also_list : "${a.name}: ${a.issuer}" if !contains(local.issuer_names, a.issuer)],
+    [for a in local.also_list : "${a.name}: ${a.issuer}" if !contains(local.issuer_names, a.issuer) && a.issuer != local.null_s],
   )
   rule_unknown_accounts = [
     for c in local.credentials_list : "${c.name}: ${c.issuer}/${c.account == null ? "" : c.account}"
