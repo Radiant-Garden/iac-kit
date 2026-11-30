@@ -8,6 +8,8 @@ module outputs may change in any minor release; such changes are listed under
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-30
+
 ### Added
 
 - `schema/catalog.v1.schema.json`: catalog schema version 1 (structure and
