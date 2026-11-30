@@ -28,10 +28,14 @@ jobs:
       - name: tofu validate
         run: ci/validate.sh
       - name: tofu test
-        run: tofu -chdir=tofu/modules/catalog init -input=false -backend=false && tofu -chdir=tofu/modules/catalog test
+        run: |
+          for module in catalog secrets secrets-sops; do
+            tofu -chdir="tofu/modules/$module" init -input=false -backend=false
+            tofu -chdir="tofu/modules/$module" test
+          done
 
   examples:
-    name: example catalogs (schema, plan messages, lookups)
+    name: examples (schema, plan messages, lookups)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -47,6 +51,8 @@ jobs:
         run: ci/check-examples.sh
       - name: check bin/catalog lookups
         run: ci/check-lookups.sh
+      - name: check the example register and bin/secrets
+        run: ci/check-secrets.sh
 
   allowlist:
     name: allowlist (no customer data)
