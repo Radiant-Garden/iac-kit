@@ -21,8 +21,12 @@
 #   json [jq filter]    the whole model as JSON, e.g. json '.instances | keys'
 #
 # --json prints the answer as JSON instead of text (for scripts and AI agents).
-# Needs tofu (>= 1.11) and jq.
+# Needs tofu (>= 1.11), jq and column.
 set -euo pipefail
+unset CDPATH
+# The caller's tofu settings are for their roots, not for the throwaway one here.
+unset TF_CLI_ARGS TF_WORKSPACE
+for v in ${!TF_CLI_ARGS_*}; do unset "$v"; done
 
 kit=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 file=catalog.yml
@@ -43,6 +47,9 @@ done
 cmd=$1; shift
 arg=${1:-}
 
+for tool in tofu jq column; do
+  command -v "$tool" >/dev/null || { echo "catalog: needs $tool" >&2; exit 2; }
+done
 [[ -f $file ]] || { echo "catalog: $file not found (use -f)" >&2; exit 2; }
 file=$(cd "$(dirname "$file")" && pwd)/$(basename "$file")
 
