@@ -7,8 +7,7 @@ site:
   environments: [prod]
 apps:
   docs:
-    ports: [tcp/443]
-    access: [staff]
+    access: { user: { ports: [tcp/443] } }
     instances:
       docs-01-prod: { host: apps-01 }
     aliases: { the-documentation-portal-for-everyone: docs-01-prod }

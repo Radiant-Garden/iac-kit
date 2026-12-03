@@ -1,0 +1,15 @@
+# expect-output: routed
+# expect-error: routers must not repeat an entry: office
+# schema: invalid
+schema: 1
+site:
+  domains: { services: svc.example.org }
+  environments: [prod]
+apps: {}
+routed:
+  office:
+    routers: [router-01, router-01]
+    resources:
+      printer:
+        address: 192.0.2.50
+        access: { user: { ports: [tcp/631] } }

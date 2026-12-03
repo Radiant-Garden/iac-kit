@@ -1,5 +1,5 @@
-# expect-output: apps
-# expect-error: ports and access must not repeat an entry: wiki
+# expect-output: policies
+# expect-error: ports and groups must not repeat an entry: wiki: user
 # schema: invalid
 schema: 1
 site:
@@ -7,5 +7,4 @@ site:
   environments: [prod]
 apps:
   wiki:
-    ports: [tcp/443]
-    access: [staff, staff]
+    access: { user: { ports: [tcp/443, tcp/443] } }

@@ -1,0 +1,15 @@
+# expect-output: groups
+# expect-error: two groups would get the same name: wiki-user (general group; role user of wiki)
+# schema: valid
+schema: 1
+site:
+  domains: { services: svc.example.org }
+  environments: [prod]
+groups: { wiki-user: directory }
+apps:
+  wiki:
+    access:
+      user: { ports: [tcp/443] }
+      admin: { ports: [tcp/443, tcp/22], groups: [wiki-user] }
+    instances:
+      wiki-01-prod: { host: apps-01 }

@@ -1,0 +1,15 @@
+# expect-output: policies
+# expect-error: a role lists its ports or says all, not both: machines: admin
+# schema: invalid
+schema: 1
+site:
+  domains: { services: svc.example.org }
+  environments: [prod]
+apps: {}
+routed:
+  office:
+    routers: [router-01]
+    resources:
+      machines:
+        range: 192.0.2.128/25
+        access: { admin: { ports: [all, tcp/443] } }

@@ -7,7 +7,6 @@ site:
   environments: [prod]
 apps:
   documentation:
-    ports: [tcp/443]
-    access: [staff]
+    access: { user: { ports: [tcp/443] } }
     instances:
       documentation-01-prod: { host: apps-01 }

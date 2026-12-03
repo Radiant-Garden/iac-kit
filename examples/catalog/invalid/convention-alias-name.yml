@@ -13,15 +13,13 @@ conventions:
     default: "{app}-{env}"
 apps:
   wiki:
-    ports: [tcp/443]
-    access: [staff]
+    access: { user: { ports: [tcp/443] } }
     instances:
       wiki-01-prod: { host: apps-01 }
       wiki-02-prod: { host: apps-01 }
     aliases: { wiki: wiki-01-prod, wiki-next: wiki-02-prod }
   docs:
-    ports: [tcp/443]
-    access: [staff]
+    access: { user: { ports: [tcp/443] } }
     instances:
       docs-01-dev: { host: apps-02 }
     aliases: { docs-test: docs-01-dev }

@@ -1,13 +1,13 @@
 # expect-output: site
-# expect-error: list entries must not be empty (null): apps.wiki.access
+# expect-error: list entries must not be empty (null): apps.wiki.access.user.groups
 # schema: invalid
 schema: 1
 site:
   domains: { services: svc.example.org }
   environments: [prod]
+groups: { staff: directory }
 apps:
   wiki:
-    ports: [tcp/443]
-    access: [staff, ~]
+    access: { user: { ports: [tcp/443], groups: [staff, ~] } }
     instances:
       wiki-01-prod: { host: apps-01 }

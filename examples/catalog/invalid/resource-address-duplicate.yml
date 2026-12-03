@@ -1,0 +1,18 @@
+# expect-output: routed
+# expect-error: an address or range must not be stated twice: 192.0.2.50 (printer, scanner)
+# schema: valid
+schema: 1
+site:
+  domains: { services: svc.example.org }
+  environments: [prod]
+apps: {}
+routed:
+  office:
+    routers: [router-01]
+    resources:
+      printer:
+        address: 192.0.2.50
+        access: { user: { ports: [tcp/631] } }
+      scanner:
+        address: 192.0.2.50
+        access: { user: { ports: [tcp/443] } }

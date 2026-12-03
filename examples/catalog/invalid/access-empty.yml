@@ -1,5 +1,5 @@
-# expect-output: apps
-# expect-error: access must name at least one group: wiki
+# expect-output: policies
+# expect-error: access must have at least one role: wiki
 # schema: invalid
 schema: 1
 site:
@@ -7,7 +7,6 @@ site:
   environments: [prod]
 apps:
   wiki:
-    ports: [tcp/443]
-    access: []
+    access: {}
     instances:
       wiki-01-prod: { host: apps-01 }

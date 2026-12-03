@@ -41,28 +41,84 @@ output "site" {
 }
 
 output "apps" {
-  description = "Apps by name, with defaults applied, `role` resolved and `group` (app-<app>) added."
+  description = "Apps by name, with defaults applied, `role` resolved, `group` (app-<app>) added, and `access`: the app's roles, each with ports, the general groups that hold it and the name of its own user group."
   value       = local.apps
 
-  precondition {
-    condition     = length(local.rule_empty_access) == 0
-    error_message = "Catalog: access must name at least one group: ${join(", ", local.rule_empty_access)}."
-  }
-  precondition {
-    condition     = length(local.rule_bad_ports) == 0
-    error_message = "Catalog: ports must be tcp/<port> or udp/<port> with a port from 1 to 65535: ${join(", ", local.rule_bad_ports)}."
-  }
   precondition {
     condition     = length(local.rule_bad_app_names) == 0
     error_message = "Catalog: app names must be DNS labels (lowercase letters, digits, single dashes, starting with a letter): ${join(", ", local.rule_bad_app_names)}."
   }
+}
+
+output "groups" {
+  description = "User groups: `general` (declared in the catalog, name => directory or local) and `roles` (the user group of every role, name => { kind, thing, role })."
+  value       = local.groups
+
   precondition {
-    condition     = length(local.rule_empty_ports) == 0
-    error_message = "Catalog: ports must list at least one port: ${join(", ", local.rule_empty_ports)}."
+    condition     = local.rule_groups_not_map
+    error_message = "Catalog: groups must be a map of group name to directory or local."
   }
   precondition {
-    condition     = length(local.rule_repeated_entries) == 0
-    error_message = "Catalog: ports and access must not repeat an entry: ${join(", ", local.rule_repeated_entries)}."
+    condition     = length(local.rule_bad_group_origins) == 0
+    error_message = "Catalog: a general group comes from the directory or is local: ${join(", ", local.rule_bad_group_origins)}."
+  }
+  precondition {
+    condition     = length(local.rule_undeclared_groups) == 0
+    error_message = "Catalog: general groups must be declared under groups: ${join(", ", local.rule_undeclared_groups)}."
+  }
+  precondition {
+    condition     = length(local.rule_unused_groups) == 0
+    error_message = "Catalog: a declared group must be named by a role or by site.dns.distribution_groups: ${join(", ", local.rule_unused_groups)}."
+  }
+  precondition {
+    condition     = length(local.rule_group_name_collisions) == 0
+    error_message = "Catalog: two groups would get the same name: ${join(", ", local.rule_group_name_collisions)}."
+  }
+}
+
+output "routed" {
+  description = "Things reached through routing peers: `networks` (name => { routers, resources }) and `resources` (name => { network, description, address or range, group, fqdn, access })."
+  value       = local.routed
+
+  precondition {
+    condition     = length(local.rule_routed_not_maps) == 0
+    error_message = "Catalog: routed, its networks and their resources must be maps: ${join(", ", local.rule_routed_not_maps)}."
+  }
+  precondition {
+    condition     = length(local.rule_bad_routed_names) == 0
+    error_message = "Catalog: networks, routers and resources must have DNS labels as names (lowercase letters, digits, dashes): ${join(", ", local.rule_bad_routed_names)}."
+  }
+  precondition {
+    condition     = length(local.rule_empty_routed) == 0
+    error_message = "Catalog: a routed network needs at least one router and one resource: ${join(", ", local.rule_empty_routed)}."
+  }
+  precondition {
+    condition     = length(local.rule_repeated_routers) == 0
+    error_message = "Catalog: routers must not repeat an entry: ${join(", ", local.rule_repeated_routers)}."
+  }
+  precondition {
+    condition     = length(local.rule_address_xor_range) == 0
+    error_message = "Catalog: a routed resource needs exactly one of address and range: ${join(", ", local.rule_address_xor_range)}."
+  }
+  precondition {
+    condition     = length(local.rule_bad_addresses) == 0
+    error_message = "Catalog: address must be an IPv4 address: ${join(", ", local.rule_bad_addresses)}."
+  }
+  precondition {
+    condition     = length(local.rule_bad_ranges) == 0
+    error_message = "Catalog: range must be an IPv4 network in CIDR form, written as its network address: ${join(", ", local.rule_bad_ranges)}."
+  }
+  precondition {
+    condition     = length(local.rule_duplicate_resources) == 0
+    error_message = "Catalog: resource names must be unique across networks: ${join(", ", local.rule_duplicate_resources)}."
+  }
+  precondition {
+    condition     = length(local.rule_resource_name_taken) == 0
+    error_message = "Catalog: a routed resource must not have the name of an app, an instance or an alias: ${join(", ", local.rule_resource_name_taken)}."
+  }
+  precondition {
+    condition     = length(local.rule_duplicate_addresses) == 0
+    error_message = "Catalog: an address or range must not be stated twice: ${join(", ", local.rule_duplicate_addresses)}."
   }
 }
 
@@ -109,7 +165,7 @@ output "instances" {
 }
 
 output "service_names" {
-  description = "Service names by FQDN: { type = \"CNAME\", name, instance, target }. target is null for an instance name, which points at the NetBird peer of that name."
+  description = "Names by FQDN: { type, name, instance, resource, target }. An instance name and an alias have type CNAME; an alias points at its instance, and an instance name has no target here because it points at the peer of that name. A routed device has type A and its address as target."
   value       = local.service_names
 
   precondition {
@@ -140,8 +196,41 @@ output "acme_names" {
 }
 
 output "policies" {
-  description = "NetBird policies by <app>/<protocol>: { name, app, sources, destination, protocol, ports }."
+  description = "Access policies by <thing>/<role>/<protocol>: { name, kind (app or resource), thing, role, sources (the role's user group, then the general groups it names), destination, protocol (tcp, udp or all), ports }."
   value       = local.policies
+
+  precondition {
+    condition     = length(local.rule_access_not_maps) == 0
+    error_message = "Catalog: access must be a map of roles, each with its ports (catalog 0.1.0 listed groups there): ${join(", ", local.rule_access_not_maps)}."
+  }
+  precondition {
+    condition     = length(local.rule_no_roles) == 0
+    error_message = "Catalog: access must have at least one role: ${join(", ", local.rule_no_roles)}."
+  }
+  precondition {
+    condition     = length(local.rule_bad_role_names) == 0
+    error_message = "Catalog: role names must be lowercase letters and digits, starting with a letter: ${join(", ", local.rule_bad_role_names)}."
+  }
+  precondition {
+    condition     = length(local.rule_empty_ports) == 0
+    error_message = "Catalog: ports must list at least one port: ${join(", ", local.rule_empty_ports)}."
+  }
+  precondition {
+    condition     = length(local.rule_bad_ports) == 0
+    error_message = "Catalog: ports must be tcp/<port> or udp/<port> with a port from 1 to 65535: ${join(", ", local.rule_bad_ports)}."
+  }
+  precondition {
+    condition     = length(local.rule_all_not_alone) == 0
+    error_message = "Catalog: a role lists its ports or says all, not both: ${join(", ", local.rule_all_not_alone)}."
+  }
+  precondition {
+    condition     = length(local.rule_all_on_app) == 0
+    error_message = "Catalog: ports: [all] is for routed resources; a role of an app lists its ports: ${join(", ", local.rule_all_on_app)}."
+  }
+  precondition {
+    condition     = length(local.rule_repeated_entries) == 0
+    error_message = "Catalog: ports and groups must not repeat an entry: ${join(", ", local.rule_repeated_entries)}."
+  }
 }
 
 output "guests" {

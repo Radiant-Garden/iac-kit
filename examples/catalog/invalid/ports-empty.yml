@@ -1,5 +1,5 @@
-# expect-output: apps
-# expect-error: ports must list at least one port: wiki
+# expect-output: policies
+# expect-error: ports must list at least one port: wiki: user
 # schema: invalid
 schema: 1
 site:
@@ -7,5 +7,4 @@ site:
   environments: [prod]
 apps:
   wiki:
-    ports: []
-    access: [staff]
+    access: { user: { ports: [] } }

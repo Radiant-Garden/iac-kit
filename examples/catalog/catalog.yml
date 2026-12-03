@@ -1,8 +1,8 @@
 # yaml-language-server: $schema=../../schema/catalog.v1.schema.json
 #
 # Example catalog. Invented: example.org / example.com names and RFC 5737
-# addresses only. expected.json is the module's output for this file, written
-# by hand from the rules in tofu/modules/catalog/README.md.
+# addresses only. expected.json is what the module must give for this file,
+# checked by hand against the rules in tofu/modules/catalog/README.md.
 schema: 1
 
 site:
@@ -12,6 +12,13 @@ site:
   acme: { provider: hetzner, challenge_zone: acme.example.com }
   allow_from: [100.64.0.0/10]
   identity: { provider: entra, role_namespace: https://example.org/apps }
+
+# General groups: the ones no app or device owns. A role names one where
+# holding the role needs no request. Every other group follows from a role
+# (wiki-admin) and is not written down.
+groups:
+  staff: directory                     # everyone employed; comes from the directory
+  contractors: local                   # kept by hand where access is enforced
 
 # This repository's own rules, checked like the kit's. Outside prod an alias
 # is <app>-<env>; prod aliases are free (wiki-next is the upgrade path).
@@ -24,8 +31,9 @@ conventions:
 apps:
   wiki:
     description: Team wiki
-    ports: [tcp/443]
-    access: [staff]
+    access:
+      user: { ports: [tcp/443], groups: [staff] }   # staff need not ask
+      admin: { ports: [tcp/443, tcp/22] }           # by request only
     sign_in:
       redirect_paths: [/oauth/callback]
       roles:
@@ -50,8 +58,8 @@ apps:
 
   tracker:
     description: Issue tracker
-    ports: [tcp/443]
-    access: [staff, contractors]
+    access:
+      user: { ports: [tcp/443], groups: [staff, contractors] }
     role: issue_tracker
     sign_in:
       redirect_paths: [/auth/callback, /]
@@ -65,17 +73,17 @@ apps:
     aliases:
       tracker-staging: tracker-01-staging
 
-  metrics:                             # no upstream: NetBird only, no Caddy
-    ports: [tcp/9100]
-    access: [monitoring]
+  metrics:                             # no upstream: no proxy in front
+    access:
+      scrape: { ports: [tcp/9100] }
     instances:
       metrics-01-prod:
         host: apps-01
 
   resolver:
     description: Internal DNS resolver
-    ports: [tcp/53, udp/53, tcp/853]
-    access: [All]
+    access:
+      user: { ports: [tcp/53, udp/53, tcp/853], groups: [staff] }
     size: { cores: 1, memory: 1024, disk: 8 }
     instances:
       resolver-01-prod:
@@ -85,3 +93,21 @@ apps:
         guest: { platform: proxmox-lxc, node: pve-02, vm_id: 202, ip: 192.0.2.12 }
     aliases:
       resolver: resolver-01-prod
+
+# Things that cannot run a client themselves, reached through routing peers.
+routed:
+  office:
+    routers: [router-01, router-02]
+    resources:
+      printer:                         # one device: gets a name in DNS
+        description: Printer on the first floor
+        address: 192.0.2.50
+        access:
+          user: { ports: [tcp/631, tcp/9100], groups: [staff] }
+          admin: { ports: [tcp/80, tcp/443, tcp/631, tcp/9100] }
+      machines:                        # a whole network: no name
+        description: Machine network
+        range: 192.0.2.128/25
+        access:
+          user: { ports: [tcp/443] }
+          admin: { ports: [all] }       # every protocol; has to be written out
