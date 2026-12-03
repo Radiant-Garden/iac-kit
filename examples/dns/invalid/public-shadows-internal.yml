@@ -1,0 +1,9 @@
+# expect-output: records
+# expect-error: a public record of the services domain must not have a name the catalog uses inside: public.svc.example.org.records.wiki
+# schema: valid
+schema: 1
+public:
+  svc.example.org:
+    records:
+      wiki: { a: 203.0.113.10 }
+  acme.example.com: { mail: none }

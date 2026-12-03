@@ -1,0 +1,11 @@
+# expect-output: records
+# expect-error: gets no record from the file: internal.svc.example.org.records.wiki
+# schema: valid
+schema: 1
+public:
+  svc.example.org: {}
+  acme.example.com: { mail: none }
+internal:
+  svc.example.org:
+    records:
+      wiki: { a: 192.0.2.70 }

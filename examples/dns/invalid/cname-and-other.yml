@@ -1,0 +1,10 @@
+# expect-output: records
+# expect-error: a name with a CNAME has no other record: public/example.org/www
+# schema: valid
+schema: 1
+public:
+  example.org:
+    records:
+      www: { cname: web.example.net, txt: hello }
+  svc.example.org: {}
+  acme.example.com: { mail: none }

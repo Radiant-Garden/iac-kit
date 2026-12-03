@@ -1,0 +1,11 @@
+# A catalog that hands neither DNS nor certificates to the kit: no site.dns,
+# no site.acme. Used by the checks of rules that depend on that.
+schema: 1
+site:
+  domains: { services: svc.example.org }
+  environments: [prod]
+apps:
+  wiki:
+    access: { user: { ports: [tcp/443] } }
+    instances:
+      wiki-01-prod: { host: apps-01 }
