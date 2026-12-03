@@ -7,14 +7,12 @@ site:
   environments: [prod]
 apps:
   wiki:
-    ports: [tcp/443]
-    access: [staff]
+    access: { user: { ports: [tcp/443] } }
     instances:
       wiki-01-prod: { host: apps-01 }
     aliases: { home: wiki-01-prod }
   docs:
-    ports: [tcp/443]
-    access: [staff]
+    access: { user: { ports: [tcp/443] } }
     instances:
       docs-01-prod: { host: apps-01 }
     aliases: { home: docs-01-prod }

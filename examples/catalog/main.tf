@@ -23,6 +23,8 @@ output "catalog" {
     service_names = module.catalog.service_names
     acme_names    = module.catalog.acme_names
     policies      = module.catalog.policies
+    groups        = module.catalog.groups
+    routed        = module.catalog.routed
     guests        = module.catalog.guests
     sign_in       = module.catalog.sign_in
     conventions   = module.catalog.conventions

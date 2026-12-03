@@ -1,5 +1,5 @@
-# expect-output: apps
-# expect-error: ports must be tcp/<port> or udp/<port> with a port from 1 to 65535: wiki: tcp/70000
+# expect-output: policies
+# expect-error: ports must be tcp/<port> or udp/<port> with a port from 1 to 65535: wiki: user: tcp/70000
 # schema: valid
 schema: 1
 site:
@@ -7,7 +7,6 @@ site:
   environments: [prod]
 apps:
   wiki:
-    ports: [tcp/443, tcp/70000]
-    access: [staff]
+    access: { user: { ports: [tcp/443, tcp/70000] } }
     instances:
       wiki-01-prod: { host: apps-01 }

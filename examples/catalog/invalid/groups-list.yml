@@ -1,0 +1,13 @@
+# expect-output: groups
+# expect-error: groups must be a map of group name to directory or local
+# schema: invalid
+schema: 1
+site:
+  domains: { services: svc.example.org }
+  environments: [prod]
+groups: [staff]
+apps:
+  wiki:
+    access: { user: { ports: [tcp/443] } }
+    instances:
+      wiki-01-prod: { host: apps-01 }

@@ -9,12 +9,14 @@
 #
 # Commands:
 #   check               validate; prints a summary or every broken rule
-#   apps                apps with access, ports and instances
-#   app <app>           one app: description, role, access, policies, instances
+#   apps                apps with their roles, ports and instances
+#   app <app>           one app: description, roles, policies, instances
+#   routed              devices and networks reached through routing peers
+#   groups              every user group: the general ones and one per role
 #   instance <name>     one instance: where it runs, upstream, names, ACME targets
 #   host <host>         what runs on a host (shared host or guest node)
 #   name <name|fqdn>    what a DNS name is and where it points
-#   access <group>      what a group may reach
+#   access <group>      what a group may reach (a general group or a role's)
 #   sign-in [app]       sign-in registrations and redirect URIs
 #   hosts               every host and guest node the catalog uses
 #   conventions         the repository's own rules from catalog.yml
@@ -69,6 +71,8 @@ output "catalog" {
     service_names = module.catalog.service_names
     acme_names    = module.catalog.acme_names
     policies      = module.catalog.policies
+    groups        = module.catalog.groups
+    routed        = module.catalog.routed
     guests        = module.catalog.guests
     sign_in       = module.catalog.sign_in
     conventions   = module.catalog.conventions
@@ -96,16 +100,16 @@ not_found() { echo "catalog $cmd: no $1 \"$arg\" in $file" >&2; exit 1; }
 case $cmd in
   check)
     if $json; then
-      q '{valid: true, apps: (.apps | length), instances: (.instances | length), names: (.service_names | length), registrations: (.sign_in | length)}'
+      q '{valid: true, apps: (.apps | length), routed: (.routed.resources | length), instances: (.instances | length), names: (.service_names | length), registrations: (.sign_in | length)}'
     else
-      q '"ok: \(.apps | length) apps, \(.instances | length) instances, \(.service_names | length) names, \(.sign_in | length) sign-in registrations"'
+      q '"ok: \(.apps | length) apps, \(.routed.resources | length) routed resources, \(.instances | length) instances, \(.service_names | length) names, \(.sign_in | length) sign-in registrations"'
     fi
     ;;
 
   apps)
     if $json; then q '.apps'; else
-      q '.apps | to_entries[] | "\(.key)\t\(.value.access | join(","))\t\(.value.ports | join(","))\t\(.value.instances | join(","))"' |
-        { printf 'APP\tACCESS\tPORTS\tINSTANCES\n'; cat; } | column -t -s $'\t'
+      q '.apps | to_entries[] | "\(.key)\t\(.value.access | to_entries | map("\(.key): \(.value.ports | join(","))") | join("; "))\t\(.value.instances | join(","))"' |
+        { printf 'APP\tROLES\tINSTANCES\n'; cat; } | column -t -s $'\t'
     fi
     ;;
 
@@ -113,19 +117,35 @@ case $cmd in
     need_arg
     q '.apps[$a] // empty' | grep -q . || not_found app
     if $json; then
-      q '{app: $a} + .apps[$a] + {policies: (.policies | with_entries(select(.value.app == $a))),
+      q '{app: $a} + .apps[$a] + {policies: (.policies | with_entries(select(.value.kind == "app" and .value.thing == $a))),
           instances: [.instances[] | select(.app == $a)]}'
     else
       q '.apps[$a] as $p |
         "app \($a)" + (if $p.description != "" then " – \($p.description)" else "" end),
         "  role:      \($p.role)",
         "  group:     \($p.group)",
-        "  access:    \($p.access | join(", "))",
-        "  ports:     \($p.ports | join(", "))",
-        "  policies:  " + ([.policies[] | select(.app == $a) | .name] | join("; ")),
+        "  roles:",
+        ($p.access | to_entries[] | "    \(.key): \(.value.ports | join(", ")), user group \(.value.group)" +
+          (if (.value.groups | length) > 0 then ", also held by \(.value.groups | join(", "))" else "" end)),
+        "  policies:  " + ([.policies[] | select(.kind == "app" and .thing == $a) | .name] | join("; ")),
         "  sign-in:   " + (if $p.sign_in then ([.sign_in | to_entries[] | select(.value.app == $a) | .key] | join(", ")) else "no" end),
         "  instances:",
         (.instances[] | select(.app == $a) | "    \(.name)  \(.host // ("guest on " + .guest.node))  \(.hostnames | join(", "))")'
+    fi
+    ;;
+
+  routed)
+    if $json; then q '.routed'; else
+      q '.routed.resources | to_entries[] | "\(.key)\t\(.value.network)\t\(.value.address // .value.range)\t\(.value.access | to_entries | map("\(.key): \(.value.ports | join(","))") | join("; "))"' |
+        { printf 'RESOURCE\tNETWORK\tADDRESS\tROLES\n'; cat; } | column -t -s $'\t'
+    fi
+    ;;
+
+  groups)
+    if $json; then q '.groups'; else
+      q '(.groups.general | to_entries[] | "\(.key)\tgeneral, \(.value)"),
+         (.groups.roles | to_entries[] | "\(.key)\trole \(.value.role) of \(.value.kind) \(.value.thing)")' |
+        { printf 'GROUP\tWHAT\n'; cat; } | column -t -s $'\t'
     fi
     ;;
 
@@ -163,15 +183,25 @@ case $cmd in
     [[ -n $fqdn ]] || not_found name
     arg=$fqdn
     if $json; then
-      q '{fqdn: $a} + .service_names[$a] + {app: .instances[.service_names[$a].instance].app,
-          access: .apps[.instances[.service_names[$a].instance].app].access, acme: .acme_names[$a]}'
+      q '.service_names[$a] as $n |
+        {fqdn: $a} + $n + (if $n.resource then {network: .routed.resources[$n.resource].network, access: .routed.resources[$n.resource].access}
+          else {app: .instances[$n.instance].app, access: .apps[.instances[$n.instance].app].access, acme: .acme_names[$a]} end)'
     else
-      q '.service_names[$a] as $n | .instances[$n.instance] as $i |
+      q 'def roles: to_entries | map("\(.key) (\(.value.ports | join(", ")))") | join("; ");
+        .service_names[$a] as $n |
         "\($a)",
-        "  " + (if $n.target then "alias → \($n.target)" else "instance name → the NetBird peer \($n.instance)" end),
-        "  app:     \($i.app), reachable by \(.apps[$i.app].access | join(", ")) on \(.apps[$i.app].ports | join(", "))",
-        "  runs on: \($i.host // ("guest " + $i.guest.node))",
-        (if .acme_names[$a] then "  ACME:    _acme-challenge.\($a) → \(.acme_names[$a].target)" else empty end)'
+        if $n.resource then
+          .routed.resources[$n.resource] as $r |
+          "  routed device → \($n.target)",
+          "  network: \($r.network), through \(.routed.networks[$r.network].routers | join(", "))",
+          "  roles:   \($r.access | roles)"
+        else
+          .instances[$n.instance] as $i |
+          "  " + (if $n.target then "alias → \($n.target)" else "instance name → the NetBird peer \($n.instance)" end),
+          "  app:     \($i.app), roles: \(.apps[$i.app].access | roles)",
+          "  runs on: \($i.host // ("guest " + $i.guest.node))",
+          (if .acme_names[$a] then "  ACME:    _acme-challenge.\($a) → \(.acme_names[$a].target)" else empty end)
+        end'
     fi
     ;;
 
@@ -180,8 +210,8 @@ case $cmd in
     sel='[.policies[] | select(.sources | index($a))]'
     [[ $(q "$sel | length") -gt 0 ]] || not_found group
     if $json; then q "$sel"; else
-      q "$sel[] | \"\(.app)\t\(.protocol)/\(.ports | join(\",\"))\t\(.name)\"" |
-        { printf 'APP\tPORTS\tPOLICY\n'; cat; } | column -t -s $'\t'
+      q "$sel[] | \"\(.thing)\t\(.role)\t\(if .protocol == \"all\" then \"all\" else \"\(.protocol)/\(.ports | join(\",\"))\" end)\t\(.name)\"" |
+        { printf 'THING\tROLE\tPORTS\tPOLICY\n'; cat; } | column -t -s $'\t'
     fi
     ;;
 

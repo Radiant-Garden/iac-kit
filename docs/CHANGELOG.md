@@ -8,6 +8,32 @@ module outputs may change in any minor release; such changes are listed under
 
 ## [Unreleased]
 
+### Breaking
+
+- Catalog: access is stated as roles. `ports` and `access: [group]` on an app
+  are replaced by `access: { <role>: { ports, groups } }`. Every role has a
+  user group of its own, `<thing>-<role>`; `groups` names general groups that
+  hold the role without asking.
+- Catalog module: `apps[*].ports` is gone and `apps[*].access` is a map of
+  roles. `policies` is keyed `<thing>/<role>/<protocol>` and has `kind`,
+  `thing` and `role` instead of `app`; its sources are the role's user group
+  and the general groups it names, and its name is
+  `<thing>-<role> to <destination> (<protocol>)`. `service_names` entries
+  have a `resource` key, and `type` is no longer always `CNAME`.
+
+### Added
+
+- Catalog: `groups` declares the general groups, each as `directory` or
+  `local`. A role and `site.dns.distribution_groups` may name only declared
+  groups, and a declared group has to be named somewhere.
+- Catalog: `routed` states devices (`address`) and networks (`range`) that are
+  reached through routing peers, with roles of the same form as an app's.
+  `ports: [all]` opens every protocol on a routed resource. A routed device
+  gets an A record in `service_names`.
+- Catalog module: outputs `groups` and `routed`.
+- `bin/catalog`: `routed` and `groups`; `app`, `apps`, `name` and `access`
+  show roles.
+
 ### Fixed
 
 - `bin/catalog`: the caller's `TF_CLI_ARGS`, `TF_WORKSPACE` and `CDPATH` no

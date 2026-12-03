@@ -1,5 +1,5 @@
 # expect-output: site
-# expect-error: missing required keys: apps.wiki.ports, apps.wiki.access
+# expect-error: missing required keys: apps.wiki.access
 # schema: invalid
 schema: 1
 site:

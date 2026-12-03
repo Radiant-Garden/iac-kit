@@ -38,13 +38,20 @@ expect() { # expect <description> <needle> <command...>
   fi
 }
 
-expect "check summarises" "ok: 4 apps, 7 instances, 12 names, 4 sign-in registrations" check
+expect "check summarises" "ok: 4 apps, 2 routed resources, 7 instances, 13 names, 4 sign-in registrations" check
 expect "host lists a second instance on the same host" "wiki-02-prod" host apps-01
 expect "host finds guests by node" "resolver-01-prod" host pve-01
 expect "a short alias resolves to its instance" "alias → wiki-01-prod.svc.example.org" name wiki
 expect "an instance name points at its peer" "the NetBird peer wiki-01-prod" name wiki-01-prod
 expect "instance shows the ACME target" "_acme-challenge → tracker-staging-svc-example-org.acme.example.com" instance tracker-01-staging
-expect "access lists what a group reaches" "staff, contractors to app-tracker (tcp)" access contractors
+expect "access lists what a general group reaches" "tracker-user to app-tracker (tcp)" access contractors
+expect "access lists what a role's own group reaches" "wiki-admin to app-wiki (tcp)" access wiki-admin
+expect "a role that opens everything says so" "machines-admin to res-machines (all)" access machines-admin
+expect "app lists the roles with their groups" "user: tcp/443, user group wiki-user, also held by staff" app wiki
+expect "routed lists a network by its range" "192.0.2.128/25" routed
+expect "a routed device has a name and an address" "routed device → 192.0.2.50" name printer
+expect "groups lists a role's group" "role admin of resource machines" groups
+expect "groups lists a general group with its origin" "general, directory" groups
 expect "sign-in lists redirect URIs" "https://wiki-next.svc.example.org/oauth/callback" sign-in wiki
 expect "conventions are listed" "staging: {app}-{env}" conventions
 expect "hosts lists guest nodes" "pve-02 (guest node)" hosts

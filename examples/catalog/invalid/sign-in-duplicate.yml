@@ -9,8 +9,7 @@ site:
   identity: { provider: entra, role_namespace: "https://example.org/apps" }
 apps:
   wiki:
-    ports: [tcp/443]
-    access: [staff]
+    access: { user: { ports: [tcp/443] } }
     sign_in: { redirect_paths: [/], local: "http://localhost:8080" }
     instances:
       wiki-01-local: { host: apps-01 }

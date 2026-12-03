@@ -17,6 +17,19 @@
     "site": {
       "$ref": "#/$defs/site"
     },
+    "groups": {
+      "description": "General groups: the ones no thing owns, by name. `directory`: the group comes from the customer's directory. `local`: it is kept by hand where access is enforced. A role's own user group is not listed here; its name follows from thing and role.",
+      "type": "object",
+      "propertyNames": {
+        "minLength": 1
+      },
+      "additionalProperties": {
+        "enum": [
+          "directory",
+          "local"
+        ]
+      }
+    },
     "apps": {
       "description": "Apps by name. An app says what is offered and to whom.",
       "type": "object",
@@ -25,6 +38,16 @@
       },
       "additionalProperties": {
         "$ref": "#/$defs/app"
+      }
+    },
+    "routed": {
+      "description": "Things that cannot run a client themselves, by network: reached through routing peers.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/dns_label_name"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/network"
       }
     },
     "conventions": {
@@ -59,7 +82,7 @@
       "maxLength": 253
     },
     "group": {
-      "description": "A NetBird group name.",
+      "description": "The name of a general group, declared under `groups`.",
       "type": "string",
       "minLength": 1
     },
@@ -187,28 +210,21 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "ports",
         "access"
       ],
       "properties": {
         "description": {
           "type": "string"
         },
-        "ports": {
-          "type": "array",
-          "minItems": 1,
-          "uniqueItems": true,
-          "items": {
-            "$ref": "#/$defs/port"
-          }
-        },
         "access": {
-          "description": "NetBird groups that may reach the app.",
-          "type": "array",
-          "minItems": 1,
-          "uniqueItems": true,
-          "items": {
-            "$ref": "#/$defs/group"
+          "description": "The app's roles. Each opens ports and has a user group of its own, <app>-<role>.",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "#/$defs/role_name"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/app_role"
           }
         },
         "role": {
@@ -415,6 +431,147 @@
           "additionalProperties": {
             "type": "string",
             "pattern": "^[a-z0-9{}-]+$"
+          }
+        }
+      }
+    },
+    "role_name": {
+      "description": "A role of a thing. Its user group is <thing>-<role>.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*$"
+    },
+    "app_role": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ports"
+      ],
+      "properties": {
+        "ports": {
+          "description": "What the role opens: tcp/<port> or udp/<port>.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/port"
+          }
+        },
+        "groups": {
+          "description": "General groups that hold the role without asking.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/group"
+          }
+        }
+      }
+    },
+    "resource_role": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ports"
+      ],
+      "properties": {
+        "ports": {
+          "description": "What the role opens: tcp/<port> or udp/<port>, or [all] for every protocol.",
+          "anyOf": [
+            {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/port"
+              }
+            },
+            {
+              "const": [
+                "all"
+              ]
+            }
+          ]
+        },
+        "groups": {
+          "description": "General groups that hold the role without asking.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/group"
+          }
+        }
+      }
+    },
+    "resource": {
+      "description": "A device (address) or a network (range) that cannot run a client itself.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "access"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "address"
+          ]
+        },
+        {
+          "required": [
+            "range"
+          ]
+        }
+      ],
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "address": {
+          "description": "One device. It gets a name in DNS.",
+          "$ref": "#/$defs/ipv4"
+        },
+        "range": {
+          "description": "A whole network, written as its network address.",
+          "$ref": "#/$defs/cidr"
+        },
+        "access": {
+          "description": "The resource's roles.",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "#/$defs/role_name"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/resource_role"
+          }
+        }
+      }
+    },
+    "network": {
+      "description": "A network behind routing peers.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "routers",
+        "resources"
+      ],
+      "properties": {
+        "routers": {
+          "description": "The peers that route into it, by name.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/dns_label_name"
+          }
+        },
+        "resources": {
+          "description": "Resources by name. Names are unique across networks.",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "#/$defs/dns_label_name"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/resource"
           }
         }
       }

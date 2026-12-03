@@ -7,8 +7,7 @@ site:
   environments: [prod]
 apps:
   resolver:
-    ports: [udp/53]
-    access: [staff]
+    access: { user: { ports: [udp/53] } }
     instances:
       resolver-01-prod:
         guest: { platform: proxmox-lxc, node: pve-01, vm_id: 201, ip: 192.0.2.11 }

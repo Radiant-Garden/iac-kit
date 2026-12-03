@@ -7,5 +7,4 @@ site:
   environments: [prod]
 apps:
   w.iki:
-    ports: [tcp/443]
-    access: [staff]
+    access: { user: { ports: [tcp/443] } }

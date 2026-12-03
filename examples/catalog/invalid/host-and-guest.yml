@@ -7,8 +7,7 @@ site:
   environments: [prod]
 apps:
   resolver:
-    ports: [udp/53]
-    access: [staff]
+    access: { user: { ports: [udp/53] } }
     instances:
       resolver-01-prod:
         host: apps-01

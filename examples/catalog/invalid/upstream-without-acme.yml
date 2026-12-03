@@ -7,7 +7,6 @@ site:
   environments: [prod]
 apps:
   wiki:
-    ports: [tcp/443]
-    access: [staff]
+    access: { user: { ports: [tcp/443] } }
     instances:
       wiki-01-prod: { host: apps-01, upstream: "wiki:8080" }

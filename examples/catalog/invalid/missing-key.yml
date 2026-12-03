@@ -1,5 +1,5 @@
 # expect-output: site
-# expect-error: missing required keys: apps.wiki.ports
+# expect-error: missing required keys: apps.wiki.access.user.ports
 # schema: invalid
 schema: 1
 site:
@@ -7,6 +7,6 @@ site:
   environments: [prod]
 apps:
   wiki:
-    access: [staff]
+    access: { user: {} }
     instances:
       wiki-01-prod: { host: apps-01 }
