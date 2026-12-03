@@ -1,0 +1,8 @@
+# expect-output: zones
+# expect-error: must be a map: addresses
+# schema: invalid
+schema: 1
+addresses: [web]
+public:
+  svc.example.org: {}
+  acme.example.com: { mail: none }

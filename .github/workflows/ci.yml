@@ -29,7 +29,7 @@ jobs:
         run: ci/validate.sh
       - name: tofu test
         run: |
-          for module in catalog secrets secrets-sops; do
+          for module in catalog dns secrets secrets-sops; do
             tofu -chdir="tofu/modules/$module" init -input=false -backend=false
             tofu -chdir="tofu/modules/$module" test
           done
@@ -51,6 +51,8 @@ jobs:
         run: ci/check-examples.sh
       - name: check bin/catalog lookups
         run: ci/check-lookups.sh
+      - name: check the example records and bin/dns
+        run: ci/check-dns.sh
       - name: check the example register and bin/secrets
         run: ci/check-secrets.sh
 

@@ -1,0 +1,354 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "iac-kit DNS records, schema version 1",
+  "description": "Structure and types of dns/records.yml: every DNS record the catalog does not derive, public and internal. Cross-field rules (declared and used addresses, one writer per name and type, names that belong to the catalog, CNAME targets) are enforced by the OpenTofu module tofu/modules/dns, which is the authoritative gate.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema"
+  ],
+  "properties": {
+    "schema": {
+      "description": "Records schema version.",
+      "const": 1
+    },
+    "addresses": {
+      "description": "Addresses by name. A record points to one with `to`.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/address"
+      }
+    },
+    "public": {
+      "description": "Zones everyone can resolve, by domain. Every zone OpenTofu is to write is listed, also one without records of its own.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/zone_name"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/public_zone"
+      }
+    },
+    "internal": {
+      "description": "Zones only clients inside can resolve, by domain, written by the catalog's site.dns.provider. The services domain is one without being listed; listing it adds records next to the names the catalog derives.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/zone_name"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/internal_zone"
+      }
+    }
+  },
+  "$defs": {
+    "zone_name": {
+      "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$"
+    },
+    "record_name": {
+      "description": "A name relative to the zone; @ is the zone itself.",
+      "pattern": "^(@|(\\*\\.)?[a-z0-9_]([a-z0-9_-]*[a-z0-9])?(\\.[a-z0-9_]([a-z0-9_-]*[a-z0-9])?)*)$"
+    },
+    "address": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "a": {
+          "description": "`tofu` (the OpenTofu root supplies it), one address, or a list of addresses.",
+          "anyOf": [
+            {
+              "const": "tofu"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          ]
+        },
+        "aaaa": {
+          "description": "`tofu` (the OpenTofu root supplies it), one address, or a list of addresses.",
+          "anyOf": [
+            {
+              "const": "tofu"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    "public_zone": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "mail": {
+          "description": "`none`: the domain sends and receives no mail (null MX, SPF -all, DMARC reject). Any other mail setup is stated record by record.",
+          "const": "none"
+        },
+        "records": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/record_name"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/public_record"
+          }
+        }
+      }
+    },
+    "internal_zone": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "records": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/record_name"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/internal_record"
+          }
+        }
+      }
+    },
+    "public_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "to": {
+          "description": "The name of an address from `addresses`: gives the A and AAAA records that address has.",
+          "type": "string",
+          "minLength": 1
+        },
+        "a": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          ],
+          "description": "IPv4 address or addresses, stated here."
+        },
+        "aaaa": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          ],
+          "description": "IPv6 address or addresses, stated here."
+        },
+        "cname": {
+          "description": "A name of the same zone (without a dot) or a full name (with dots).",
+          "type": "string",
+          "minLength": 1
+        },
+        "ttl": {
+          "description": "Seconds, per type of this record (a, aaaa, cname, txt, mx, caa, or a type under `other` in lowercase). Left out: the zone's default.",
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 60
+          }
+        },
+        "txt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          ],
+          "description": "TXT values as plain text. Quoting, and splitting a long value, is the driver's job."
+        },
+        "mx": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          ],
+          "description": "`<priority> <host>`."
+        },
+        "caa": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          ],
+          "description": "`<flags> <tag> \"<value>\"`."
+        },
+        "other": {
+          "description": "Any other record type, in capitals, with its values as the zone would hold them.",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[A-Z][A-Z0-9]*$",
+            "not": {
+              "enum": [
+                "A",
+                "AAAA",
+                "CNAME",
+                "TXT",
+                "MX",
+                "CAA"
+              ]
+            }
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "internal_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "to": {
+          "description": "The name of an address from `addresses`: gives the A and AAAA records that address has.",
+          "type": "string",
+          "minLength": 1
+        },
+        "a": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          ],
+          "description": "IPv4 address or addresses, stated here."
+        },
+        "aaaa": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          ],
+          "description": "IPv6 address or addresses, stated here."
+        },
+        "cname": {
+          "description": "A name of the same zone (without a dot) or a full name (with dots).",
+          "type": "string",
+          "minLength": 1
+        },
+        "ttl": {
+          "description": "Seconds, per type of this record (a, aaaa, cname, txt, mx, caa, or a type under `other` in lowercase). Left out: the zone's default.",
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 60
+          }
+        }
+      }
+    }
+  }
+}

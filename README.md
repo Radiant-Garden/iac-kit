@@ -13,13 +13,18 @@ Customer repositories **reference** the kit by a pinned tag; they never fork it.
 
 ```
 bin/catalog                     check a catalog and look things up in it
+bin/dns                         check the DNS records and compare them with the real zones
+bin/dns-listing-hetzner         what public zones at Hetzner hold, for bin/dns audit
 bin/secrets                     check a register of credentials against the SOPS files
 schema/catalog.v1.schema.json   structure and types of catalog.yml
+schema/dns.v1.schema.json       structure and types of dns/records.yml
 schema/secrets.v1.schema.json   structure and types of secrets/register.yml
 tofu/modules/catalog/           validates and normalises the catalog (outputs only)
+tofu/modules/dns/               one list of every DNS record, from catalog and records file (outputs only)
 tofu/modules/secrets/           validates the register and checks it against an inventory
 tofu/modules/secrets-sops/      reads SOPS files without decrypting them: the inventory
 examples/catalog/               an example catalog, its expected output, invalid catalogs
+examples/dns/                   an example records file, its expected list, invalid files, a listing
 examples/secrets/               an example register with SOPS files, invalid registers
 ci/                             checks run by CI (and locally)
 docs/design.md                  what the kit is for, how it works, the rules it is built by
@@ -94,6 +99,46 @@ bin/catalog -f catalog.yml json '.service_names | keys'
 `bin/catalog --help` lists every command. It shows what the file says, which
 is what Tofu will build after the next apply; a deployed state that differs
 shows up as a pending `tofu plan`.
+
+## DNS records
+
+The catalog derives the names of what it describes: instance names, aliases,
+routed devices and the challenge names for certificates. Every other record
+is stated in a second file, `dns/records.yml`, public and internal:
+
+```yaml
+schema: 1
+addresses:
+  web: { a: tofu, aaaa: tofu }         # OpenTofu supplies the values
+public:
+  example.org:
+    records:
+      "@": { to: web, txt: ["v=spf1 include:spf.example.net -all"] }
+      www: { to: web }
+  svc.example.org: {}
+  acme.example.com: { mail: none }
+internal:
+  svc.example.org:
+    records:
+      scanner: { a: 192.0.2.61 }
+```
+
+The `dns` module merges both into one list. `bin/dns` shows it and compares
+it with what the zones really hold, so a record somebody made by hand does
+not stay unseen:
+
+```sh
+bin/dns check                              # every broken rule, or a summary
+bin/dns list example.org                   # every record of a zone, and where it is stated
+bin/dns show wiki                          # everything about one name
+bin/dns-listing-hetzner example.org > listing.json   # needs HCLOUD_TOKEN, reads only
+bin/dns audit listing.json                 # only in code, only in the zone, or different
+```
+
+The file format, the rules and the listing format are in
+[`tofu/modules/dns/README.md`](tofu/modules/dns/README.md). A repository
+that manages its DNS elsewhere has no records file and leaves this out.
+Nothing writes records yet; the drivers that do are separate modules.
 
 ## Credentials
 
@@ -195,8 +240,9 @@ and [`examples/secrets/listings/`](examples/secrets/listings/).
 
 ## Requirements
 
-OpenTofu ≥ 1.11. `bin/catalog` also needs jq and column; `bin/secrets` needs
-jq, git and column (not sops).
+OpenTofu ≥ 1.11. `bin/catalog` and `bin/dns` also need jq and column;
+`bin/secrets` needs jq, git and column (not sops); `bin/dns-listing-hetzner`
+needs curl and jq.
 
 ## Development
 
@@ -205,10 +251,12 @@ tofu fmt -check -recursive
 ci/validate.sh                                   # tofu validate, every module and example
 tofu -chdir=tofu/modules/catalog init -backend=false
 tofu -chdir=tofu/modules/catalog test            # output = expected.json, invalid catalogs fail
-tofu -chdir=tofu/modules/secrets test            # same for the register (init first, as above)
+tofu -chdir=tofu/modules/dns test                # same for the DNS records (init first, as above)
+tofu -chdir=tofu/modules/secrets test            # same for the register
 tofu -chdir=tofu/modules/secrets-sops test       # reads the example's SOPS files
 CHECK_JSONSCHEMA="pipx run check-jsonschema==0.33.0" ci/check-examples.sh
 ci/check-lookups.sh                              # bin/catalog answers match the example
+CHECK_JSONSCHEMA="pipx run check-jsonschema==0.33.0" ci/check-dns.sh   # the same for bin/dns, and audit
 CHECK_JSONSCHEMA="pipx run check-jsonschema==0.33.0" ci/check-secrets.sh
 python3 ci/allowlist-check.py --self-test        # the checker still catches what it is for
 python3 ci/allowlist-check.py                    # no names or addresses outside ci/allowlist.txt

@@ -1,0 +1,10 @@
+# expect-output: zones
+# expect-error: in lowercase: public.example.org.records.WWW
+# schema: invalid
+schema: 1
+public:
+  example.org:
+    records:
+      WWW: { a: 203.0.113.10 }
+  svc.example.org: {}
+  acme.example.com: { mail: none }

@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=../../schema/dns.v1.schema.json
+#
+# Example records file, next to the example catalog (../catalog/catalog.yml).
+# Invented: example.org / example.com / example.net names and documentation
+# addresses only. The catalog derives the service names, the routed devices
+# and the challenge names; this file states every other record.
+# expected.json is what the dns module must give for the two files together.
+schema: 1
+
+# An address has a name; a record says which address it points to. A value is
+# stated here, or marked `tofu`: then the OpenTofu root supplies it, from the
+# resource that owns it.
+addresses:
+  web: { a: tofu, aaaa: tofu }
+  office: { a: 203.0.113.10 }
+  nas: { a: 192.0.2.60, aaaa: "2001:db8::60" }
+
+# Zones everyone can resolve. Every zone OpenTofu is to write is listed, also
+# one without a record of its own.
+public:
+  example.org:
+    records:
+      "@":
+        to: web
+        mx: ["0 example-org.mail.example.net"]
+        txt:
+          - v=spf1 include:spf.example.net -all
+          - site-verification=4f1c2a
+        caa: ['0 issue "ca.example.net"']
+        ttl: { txt: 3600 }
+      www: { to: web }
+      vpn: { to: office }
+      autodiscover: { cname: autodiscover.example.net }
+      _dmarc: { txt: "v=DMARC1; p=quarantine; rua=mailto:dmarc@example.org" }
+      selector1._domainkey: { cname: selector1-example-org._domainkey.example.net }
+      _sip._tcp: { other: { SRV: ["10 5 5060 sip.example.net"] } }
+  svc.example.org: {}                  # the services domain: holds the challenge names
+  acme.example.com:
+    mail: none                         # no mail: null MX, SPF -all, DMARC reject
+
+# Zones only clients inside can resolve, written by site.dns.provider of the
+# catalog. The services domain is one already; these records stand next to
+# the names the catalog derives.
+internal:
+  svc.example.org:
+    records:
+      nas: { to: nas }
+      files: { cname: nas }
+      scanner: { a: 192.0.2.61 }
+      docs: { cname: wiki }            # a second name for something of the catalog

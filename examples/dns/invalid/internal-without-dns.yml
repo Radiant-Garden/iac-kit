@@ -1,0 +1,9 @@
+# expect-output: zones
+# expect-error: internal zones need site.dns in the catalog, which says who writes them: internal.lan.example.org
+# schema: valid
+# catalog: catalogs/no-dns.yml
+schema: 1
+internal:
+  lan.example.org:
+    records:
+      nas: { a: 192.0.2.60 }

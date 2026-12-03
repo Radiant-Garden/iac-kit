@@ -1,0 +1,12 @@
+# expect-output: records
+# expect-error: the same name and type is stated twice: public/example.org/www/A (stated, address office)
+# schema: valid
+schema: 1
+addresses:
+  office: { a: 203.0.113.10 }
+public:
+  example.org:
+    records:
+      www: { to: office, a: 203.0.113.11 }
+  svc.example.org: {}
+  acme.example.com: { mail: none }

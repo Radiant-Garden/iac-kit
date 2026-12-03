@@ -1,0 +1,231 @@
+#!/usr/bin/env bash
+# dns – check the DNS records of a repository and look things up in them.
+#
+# Evaluates catalog.yml and dns/records.yml with tofu/modules/catalog and
+# tofu/modules/dns in a throwaway root: no providers, no state, no secrets,
+# nothing applied. What it shows is the one list of every record: what the
+# catalog derives and what the records file states. `audit` compares that list
+# with what a zone really holds.
+#
+#   dns [-c catalog.yml] [-f dns/records.yml] [--addresses file.json] [--json] <command> [argument...]
+#
+# Commands:
+#   check               validate; prints a summary or every broken rule
+#   zones               the zones, public and internal
+#   list [zone]         every record: zone, name, type, value, where it is stated
+#   show <name>         everything about one name (short or full), across zones
+#   audit <listing...>  compare with listings of the real zones (JSON, see the
+#                       dns module's README; bin/dns-listing-hetzner makes one)
+#   json [jq filter]    the whole list as JSON, e.g. json '.records | keys'
+#
+# --addresses gives the addresses the records file marks `tofu`, as JSON
+# ({"web": {"a": ["203.0.113.5"]}}): a root's own output. Without it those
+# records say what they point to, and audit compares their name and type only.
+# --json prints the answer as JSON instead of text (for scripts and AI agents).
+# Exit status: 0 fine, 1 a rule is broken, a name is unknown or audit found a
+# difference, 2 wrong use or the files cannot be evaluated.
+# Needs tofu (>= 1.11), jq and column.
+set -euo pipefail
+unset CDPATH
+# The caller's tofu settings are for their roots, not for the throwaway one here.
+unset TF_CLI_ARGS TF_WORKSPACE
+for v in ${!TF_CLI_ARGS_*}; do unset "$v"; done
+
+kit=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+catalog=catalog.yml
+file=dns/records.yml
+addresses=
+json=false
+
+usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+need_value() { [[ $# -ge 2 ]] || { echo "dns: $1 needs a value" >&2; exit 2; }; }
+
+while (($#)); do
+  case $1 in
+    -c | --catalog) need_value "$@"; catalog=$2; shift 2 ;;
+    -f | --file) need_value "$@"; file=$2; shift 2 ;;
+    --addresses) need_value "$@"; addresses=$2; shift 2 ;;
+    --json) json=true; shift ;;
+    -h | --help) usage ;;
+    -*) echo "dns: unknown option $1" >&2; usage 2 >&2 ;;
+    *) break ;;
+  esac
+done
+(($#)) || usage 2 >&2
+cmd=$1; shift
+arg=${1:-}
+
+for tool in tofu jq column; do
+  command -v "$tool" >/dev/null || { echo "dns: needs $tool" >&2; exit 2; }
+done
+absolute() { echo "$(cd "$(dirname "$1")" && pwd -P)/$(basename "$1")"; }
+[[ -f $catalog ]] || { echo "dns: $catalog not found (use -c)" >&2; exit 2; }
+[[ -f $file ]] || { echo "dns: $file not found (use -f)" >&2; exit 2; }
+catalog=$(absolute "$catalog")
+file=$(absolute "$file")
+if [[ -n $addresses ]]; then
+  [[ -f $addresses ]] || { echo "dns: $addresses not found" >&2; exit 2; }
+  jq -e 'type == "object"' "$addresses" >/dev/null 2>&1 || { echo "dns: $addresses is not a JSON object of addresses" >&2; exit 2; }
+  addresses=$(absolute "$addresses")
+fi
+
+# ── Evaluate ────────────────────────────────────────────────────────────────
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+# The paths go in as variables, so a quote or ${ in one stays a path.
+ln -s "$kit/tofu/modules" "$work/modules"
+cat >"$work/main.tf" <<'TF'
+variable "catalog_file" { type = string }
+variable "records_file" { type = string }
+variable "addresses_file" {
+  type    = string
+  default = null
+}
+module "catalog" {
+  source  = "./modules/catalog"
+  catalog = yamldecode(file(var.catalog_file))
+}
+module "dns" {
+  source    = "./modules/dns"
+  records   = yamldecode(file(var.records_file))
+  catalog   = module.catalog
+  addresses = var.addresses_file == null ? null : jsondecode(file(var.addresses_file))
+}
+output "dns" {
+  value = {
+    zones     = module.dns.zones
+    addresses = module.dns.addresses
+    records   = module.dns.records
+  }
+}
+TF
+jq -n --arg c "$catalog" --arg f "$file" --arg a "$addresses" \
+  '{catalog_file: $c, records_file: $f} + (if $a == "" then {} else {addresses_file: $a} end)' >"$work/terraform.tfvars.json"
+export TF_IN_AUTOMATION=1 TF_DATA_DIR="$work/.terraform"
+if ! tofu -chdir="$work" init -input=false -backend=false -no-color >"$work/init.log" 2>&1; then
+  echo "dns: tofu init failed:" >&2
+  cat "$work/init.log" >&2
+  exit 2
+fi
+if ! tofu -chdir="$work" plan -input=false -no-color -lock=false -out="$work/plan" -json >"$work/plan.log" 2>"$work/plan.err"; then
+  errors=$(jq -Rr 'fromjson? | select(.type == "diagnostic" and .diagnostic.severity == "error") | (.diagnostic.detail // .diagnostic.summary)' "$work/plan.log")
+  rules=$(grep -E '^(DNS|Catalog): ' <<<"$errors" || true)
+  if [[ -n $rules && $(grep -c . <<<"$rules") -eq $(grep -c . <<<"$errors") ]]; then
+    {
+      echo "$file: these rules are broken:"
+      sed -e 's/^DNS: /  - /' -e 's/^Catalog: /  - catalog: /' <<<"$rules"
+    } >&2
+    exit 1
+  fi
+  {
+    echo "dns: the files cannot be evaluated:"
+    sed 's/^/  /' <<<"$errors"
+    [[ -s $work/plan.err ]] && cat "$work/plan.err"
+  } >&2
+  exit 2
+fi
+model=$(tofu -chdir="$work" show -json "$work/plan" | jq '.planned_values.outputs.dns.value')
+
+q() { jq -r --arg a "$arg" "$@" <<<"$model"; }
+need_arg() { [[ -n $arg ]] || { echo "dns $cmd: needs an argument" >&2; exit 2; }; }
+not_found() { echo "dns $cmd: no $1 \"$arg\" in $file or $catalog" >&2; exit 1; }
+
+# How a record's value reads: the values, or what it points to where the
+# value is not known here.
+shown='def shown: if .values then (.values | join(" | ")) elif .to then "→ address \(.to) (from Tofu)" else "→ \(.detail)" end;'
+table() { { printf '%s\n' "$1"; cat; } | column -t -s $'\t'; }
+
+# ── Commands ────────────────────────────────────────────────────────────────
+case $cmd in
+  check)
+    counts='{valid: true, zones: ((.zones["public"] | length) + (.zones["internal"] | length)), records: (.records | length),
+             catalog: ([.records[] | select(.source == "catalog")] | length),
+             file: ([.records[] | select(.source | test("records"))] | length),
+             mail: ([.records[] | select(.source == "mail")] | length)}'
+    if $json; then q "$counts"; else
+      q "$counts | \"ok: \(.zones) zones, \(.records) records (\(.catalog) from the catalog, \(.file) from the file, \(.mail) from mail: none)\""
+    fi
+    ;;
+
+  zones)
+    if $json; then q '.zones'; else
+      q '. as $m | (.zones["public"] | to_entries[] | ["public", .key, (if .value.mail then "mail: \(.value.mail)" else "" end)]),
+         (.zones["internal"] | to_entries[] | ["internal", .key, "written by \(.value.provider)"])
+         | . as [$h, $z, $note] | "\($z)\t\($h)\t\([$m.records[] | select(.horizon == $h and .zone == $z)] | length)\t\($note)"' |
+        table $'ZONE\tWHERE\tRECORDS\tNOTE'
+    fi
+    ;;
+
+  list)
+    if [[ -n $arg ]]; then
+      [[ $(q '[.records[] | select(.zone == $a)] | length') -gt 0 ]] || not_found zone
+    fi
+    sel='[.records[] | select($a == "" or .zone == $a)]'
+    if $json; then q "$sel"; else
+      q "$shown $sel[] | \"\(.zone)\t\(.horizon)\t\(.name)\t\(.type)\t\(shown)\t\(.source)\"" |
+        table $'ZONE\tWHERE\tNAME\tTYPE\tVALUE\tSTATED IN'
+    fi
+    ;;
+
+  show)
+    need_arg
+    sel='[.records[] | select(.fqdn == $a or .name == $a)]'
+    [[ $(q "$sel | length") -gt 0 ]] || not_found name
+    if $json; then q "$sel"; else
+      q "$shown $sel | group_by(.fqdn)[] | \"\(.[0].fqdn)\",
+         (.[] | \"  \(.horizon)  \(.type)  \(shown)\" + (if .ttl then \"  (ttl \(.ttl))\" else \"\" end) + \"  [\(.source)\" + (if .detail != \"\" then \": \(.detail)\" else \"\" end) + \"]\")"
+    fi
+    ;;
+
+  audit)
+    (($#)) || { echo "dns audit: needs at least one listing" >&2; exit 2; }
+    for l in "$@"; do
+      [[ -f $l ]] || { echo "dns audit: $l not found" >&2; exit 2; }
+      jq -e 'type == "object" and all(to_entries[]; (.key == "public" or .key == "internal") and (.value | type == "object") and all(.value[]; type == "array"))' "$l" >/dev/null 2>&1 ||
+        { echo "dns audit: $l is not a listing: {\"public\": {\"<zone>\": [{\"name\", \"type\", \"ttl\", \"values\"}]}}" >&2; exit 2; }
+    done
+    listing=$(jq -s 'reduce .[] as $l ({}; . * $l)' "$@")
+    result=$(jq --argjson listing "$listing" '
+      # Names in values are compared without case and without the final dot.
+      def norm($t): if ($t | IN("CNAME", "MX", "NS", "SRV", "AAAA")) then ascii_downcase | sub("(?<x>[^.])\\.$"; "\(.x)") else . end;
+      def nvals($t): map(norm($t)) | sort;
+      . as $m | $listing as $l
+      | ([$m.records[] | "\(.horizon)/\(.zone)"] + [$m.zones | to_entries[] | .key as $h | .value | keys[] | "\($h)/\(.)"] | unique) as $in_code
+      | ([$l | to_entries[] | .key as $h | .value | keys[] | "\($h)/\(.)"]) as $listed
+      | [
+          ($listed[] | select(. as $z | $in_code | index($z) | not) | {zone: ., name: "", type: "", state: "zone not in code", note: ""}),
+          ($in_code[] | select(. as $z | $listed | index($z) | not) | {zone: ., name: "", type: "", state: "no listing", note: "not compared"}),
+          ($listed[] | select(. as $z | $in_code | index($z)) | . as $z | ($z | split("/")) as [$h, $zone]
+            | ([$m.records[] | select(.horizon == $h and .zone == $zone)] | map({key: "\(.name)/\(.type)", value: .}) | from_entries) as $code
+            # The zone itself owns NS and SOA at its apex.
+            | ([$l[$h][$zone][] | select((.name == "@" and (.type == "NS" or .type == "SOA")) | not)] | map({key: "\(.name)/\(.type)", value: .}) | from_entries) as $real
+            | (($code | keys) + ($real | keys) | unique)[] | . as $k | $code[$k] as $c | $real[$k] as $r
+            | {zone: $z, name: ($c.name // $r.name), type: ($c.type // $r.type)}
+              + (if $r == null then {state: "not in the zone", note: "stated in \($c.source)"}
+                 elif $c == null then {state: "not in code", note: ($r.values | join(" | "))}
+                 elif $c.values == null then {state: "ok", note: "value not compared: \(if $c.to then "address \($c.to) from Tofu" else $c.detail end)"}
+                 elif ($c.values | nvals($c.type)) != (($r.values // []) | nvals($c.type)) then {state: "differs", note: "code: \($c.values | join(" | "))  zone: \($r.values | join(" | "))"}
+                 elif $c.ttl != ($r.ttl // null) then {state: "differs", note: "ttl in code: \($c.ttl // "none")  in the zone: \($r.ttl // "none")"}
+                 else {state: "ok", note: ""} end))
+        ]' <<<"$model")
+    findings=$(jq '[.[] | select(.state | IN("ok", "no listing") | not)] | length' <<<"$result")
+    if $json; then jq . <<<"$result"; else
+      # column drops empty cells, so an empty one is shown as a dash.
+      jq -r 'def cell: if . == "" then "-" else . end;
+        .[] | select(.state != "ok") | "\(.zone)\t\(.name | cell)\t\(.type | cell)\t\(.state)\t\(.note | cell)"' <<<"$result" | table $'ZONE\tNAME\tTYPE\tSTATE\tNOTE'
+      jq -r '([.[] | select(.state == "ok" and (.note | startswith("value not compared")))] | length) as $by_name
+        | "audit: \([.[] | select(.state == "ok")] | length) records match" + (if $by_name > 0 then " (\($by_name) by name and type only)" else "" end)
+          + ", \([.[] | select(.state | IN("ok", "no listing") | not)] | length) differences, \([.[] | select(.state == "no listing")] | length) zones without a listing"' <<<"$result"
+    fi
+    ((findings == 0)) || exit 1
+    ;;
+
+  json)
+    jq "${arg:-.}" <<<"$model"
+    ;;
+
+  *)
+    echo "dns: unknown command $cmd" >&2
+    usage 2 >&2
+    ;;
+esac

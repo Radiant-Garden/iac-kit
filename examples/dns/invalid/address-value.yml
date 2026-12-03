@@ -1,0 +1,12 @@
+# expect-output: addresses
+# expect-error: a is an IPv4 address and aaaa an IPv6 address (or tofu): addresses.office.a: 2001:db8::1
+# schema: valid
+schema: 1
+addresses:
+  office: { a: "2001:db8::1" }
+public:
+  example.org:
+    records:
+      vpn: { to: office }
+  svc.example.org: {}
+  acme.example.com: { mail: none }

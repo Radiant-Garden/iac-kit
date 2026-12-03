@@ -1,0 +1,9 @@
+# expect-output: addresses
+# expect-error: a declared address must be used by a record: office
+# schema: valid
+schema: 1
+addresses:
+  office: { a: 203.0.113.10 }
+public:
+  svc.example.org: {}
+  acme.example.com: { mail: none }
