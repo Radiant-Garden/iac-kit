@@ -31,6 +31,16 @@ module outputs may change in any minor release; such changes are listed under
   `ports: [all]` opens every protocol on a routed resource. A routed device
   gets an A record in `service_names`.
 - Catalog module: outputs `groups` and `routed`.
+- `schema/dns.v1.schema.json` and `tofu/modules/dns`: one list of every DNS
+  record. `dns/records.yml` states what the catalog does not derive: public
+  and internal zones, named addresses (stated, or marked `tofu` and supplied
+  by the root), `mail: none`. The module merges it with the catalog's names
+  and checks the rules over both.
+- `bin/dns`: `check`, `zones`, `list`, `show`, `json`, and `audit`, which
+  compares the list with listings of the real zones and reports what stands
+  only in code, only in a zone, or differs.
+- `bin/dns-listing-hetzner`: a listing of public zones at Hetzner for
+  `bin/dns audit`. Read-only; the token is never a process argument.
 - `bin/catalog`: `routed` and `groups`; `app`, `apps`, `name` and `access`
   show roles.
 

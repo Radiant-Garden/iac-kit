@@ -37,6 +37,12 @@ ahead of use.
   types, for editors; every rule is a precondition on a module output with a
   message of its own, so a broken catalog fails the plan and names what is
   wrong.
+- **Every DNS record stands in code.** The catalog derives the names of what
+  it describes; a second file (`dns/records.yml`) states every other record,
+  public and internal. One module merges both into one list, the drivers write
+  from it, and `bin/dns audit` compares it with what the zones really hold, so
+  a record made by hand does not stay unseen. A repository that manages its
+  DNS elsewhere leaves all of this out.
 - **A sidecar per instance**: its own NetBird peer (named like the instance)
   plus Caddy. On a shared host both run as containers in the app's Compose
   project; on a guest they run natively. Caddy runs if and only if the
@@ -54,9 +60,10 @@ ahead of use.
   without decrypting them, and compared: every stored key has exactly one
   entry and the other way round. A list that nothing can check against
   reality is not kept.
-- **Commands for people and agents**: `bin/catalog` and `bin/secrets` check
-  and answer questions (what runs on this host, what expires next month) as
-  text or JSON, without providers, state or keys.
+- **Commands for people and agents**: `bin/catalog`, `bin/dns` and
+  `bin/secrets` check and answer questions (what runs on this host, where
+  does this name point, what expires next month) as text or JSON, without
+  providers, state or keys.
 - **The command runner in a customer repository is Task**, not Make. The kit
   itself assumes no runner; each repository keeps its own short Taskfile.
 
@@ -97,7 +104,7 @@ ahead of use.
 | register of credentials, `secrets` and `secrets-sops` modules | native sidecar and the Caddy binary |
 | `netbird` module (groups, a policy per app and protocol, setup key) | a generic playbook for an app |
 | Ansible roles `netbird` (from the signed apt repository) and `base` | sign-in registrations, a DNS zone for NetBird names, platform modules |
-| `acme-delegation`, `dns-baseline` | a vault as a store for the register, next to SOPS |
+| the list of DNS records (`dns` module, `bin/dns`), then the drivers that write it | a vault as a store for the register, next to SOPS |
 
 Caddy needs a DNS plugin for DNS-01 challenges. It is to be built once in the
 kit's CI and pinned by digest or checksum, so that hosts no longer build it.
