@@ -22,6 +22,7 @@ tofu/modules/secrets-sops/      reads SOPS files without decrypting them: the in
 examples/catalog/               an example catalog, its expected output, invalid catalogs
 examples/secrets/               an example register with SOPS files, invalid registers
 ci/                             checks run by CI (and locally)
+docs/design.md                  what the kit is for, how it works, the rules it is built by
 docs/CHANGELOG.md
 ```
 

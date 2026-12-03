@@ -52,6 +52,30 @@ expect "--json answers in JSON" '"vm_id": 202' --json instance resolver-02-prod
 
 if out=$(run app nope 2>&1); then fail "app nope: succeeded"; else echo "ok   unknown names fail: $out"; fi
 
+# The caller's environment must not change the answer: tofu settings meant for
+# other roots, and a CDPATH that makes `cd` print where it went.
+if out=$(TF_CLI_ARGS="-no-such-flag" TF_CLI_ARGS_plan="-var x=1" run check 2>&1) && grep -qF "ok: 4 apps" <<<"$out"; then
+  echo "ok   the caller's TF_CLI_ARGS do not reach the evaluation"
+else
+  fail "TF_CLI_ARGS reached the evaluation: $out"
+fi
+if out=$(cd "$repo" && CDPATH="$repo" bash bin/catalog -f examples/catalog/catalog.yml check 2>&1) && grep -qF "ok: 4 apps" <<<"$out"; then
+  echo "ok   a CDPATH of the caller changes nothing"
+else
+  fail "CDPATH changed the answer: $out"
+fi
+# A PATH with everything the command uses but column.
+tools=$(mktemp -d)
+trap 'rm -rf "$tools"' EXIT
+for tool in bash env sed dirname basename mktemp rm cat tofu jq; do ln -s "$(command -v "$tool")" "$tools/$tool"; done
+if out=$(PATH="$tools" run check 2>&1); then
+  fail "check succeeded without column: $out"
+elif grep -qF "catalog: needs column" <<<"$out"; then
+  echo "ok   a missing tool is named"
+else
+  fail "a missing tool is not named: $out"
+fi
+
 if ((failures)); then
   echo "$failures check(s) failed" >&2
   exit 1

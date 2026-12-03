@@ -8,6 +8,17 @@ module outputs may change in any minor release; such changes are listed under
 
 ## [Unreleased]
 
+### Fixed
+
+- `bin/catalog`: the caller's `TF_CLI_ARGS`, `TF_WORKSPACE` and `CDPATH` no
+  longer reach the evaluation, and a missing tool (tofu, jq, column) is named
+  instead of failing halfway.
+
+### Changed
+
+- `ci/check-secrets.sh` runs its groups of checks at once: about 15 seconds
+  instead of 76.
+
 ## [0.1.0] - 2026-11-30
 
 ### Added
