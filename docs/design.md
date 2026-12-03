@@ -19,9 +19,15 @@ ahead of use.
 ## How it works
 
 - **Catalog** (`catalog.yml`, YAML with a JSON Schema): apps say what is
-  offered and to whom (ports, NetBird groups, aliases, sign-in); instances say
+  offered and to whom (roles and their ports, aliases, sign-in); instances say
   where they run (`host` = a shared server, or `guest` = a VM or LXC of their
   own).
+- **Access is stated on the thing.** An app, a device or a network has roles;
+  a role opens ports and has a user group of its own, which a person joins by
+  asking for access. A few general groups, declared once, are for what needs
+  no request. Nobody reaches a thing because of where they sit in the
+  organisation. What cannot run a client itself (a printer) is stated as a
+  routed resource, with roles of the same form.
 - **One derivation, in OpenTofu.** The `catalog` module validates and
   normalises; other modules build NetBird groups and policies, DNS names, ACME
   delegation and sign-in registrations from its outputs. Ansible reads the
@@ -56,6 +62,12 @@ ahead of use.
 
 ## Rules
 
+- **A neutral core, and modules that are switched on.** What is always there
+  says what a thing is, where it runs, what it is called and which roles it
+  has, in no vendor's words. A job the kit can take over (DNS records,
+  certificates, sign-in) is switched on by its block under `site`, which names
+  its vendor once. A field of a module that is off fails the check, and a
+  vendor's own fields sit in a block named after the vendor.
 - **Rule of two.** Something moves into the kit when a second repository is
   about to use it, not before. What only one customer needs stays in that
   customer's repository.
@@ -81,7 +93,7 @@ ahead of use.
 
 | First | Later, when a second repository needs it |
 |---|---|
-| catalog schema and the `catalog` module | container sidecar and the Caddy image |
+| catalog schema and the `catalog` module, with roles, general groups and routed resources | container sidecar and the Caddy image |
 | register of credentials, `secrets` and `secrets-sops` modules | native sidecar and the Caddy binary |
 | `netbird` module (groups, a policy per app and protocol, setup key) | a generic playbook for an app |
 | Ansible roles `netbird` (from the signed apt repository) and `base` | sign-in registrations, a DNS zone for NetBird names, platform modules |

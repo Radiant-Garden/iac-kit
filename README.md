@@ -31,8 +31,8 @@ added before a second repository is about to use it.
 
 ## The catalog
 
-An **app** says what is offered and to whom; an **instance** says where it
-runs: on a shared `host` (the sidecar runs as containers in the app's Compose
+An **app** says what is offered and to whom, as roles that open ports; an
+**instance** says where it runs: on a shared `host` (the sidecar runs as containers in the app's Compose
 project) or as its own `guest` (VM or container, sidecar native). Caddy runs
 in front of an instance if and only if it has an `upstream`.
 
@@ -42,15 +42,23 @@ site:
   domains: { services: svc.example.org }
   environments: [prod, dev]
   acme: { provider: hetzner, challenge_zone: acme.example.com }
+groups:
+  staff: directory
 apps:
   wiki:
     description: Team wiki
-    ports: [tcp/443]
-    access: [staff]
+    access:
+      user:  { ports: [tcp/443], groups: [staff] }
+      admin: { ports: [tcp/443, tcp/22] }
     instances:
       wiki-01-prod: { host: apps-01, upstream: wiki:8080 }
     aliases: { wiki: wiki-01-prod }
 ```
+
+Every role has a user group of its own (`wiki-admin`), which a person joins by
+asking for access. A general group named on a role (`staff`) holds it without
+asking. Devices and networks that cannot run a client themselves are stated
+under `routed:`, with roles of the same form.
 
 A repository can add its own rules under `conventions:` (for example how
 aliases are named), and they are checked like the kit's; see the module
@@ -77,6 +85,8 @@ bin/catalog -f catalog.yml host apps-01          # what runs on a host
 bin/catalog -f catalog.yml name wiki             # what a name is and where it points
 bin/catalog -f catalog.yml instance wiki-01-prod # placement, upstream, names, ACME targets
 bin/catalog -f catalog.yml access staff          # what a group may reach
+bin/catalog -f catalog.yml groups                # every user group and what it is
+bin/catalog -f catalog.yml routed                # devices and networks behind routing peers
 bin/catalog -f catalog.yml --json app wiki       # the same as JSON
 bin/catalog -f catalog.yml json '.service_names | keys'
 ```
