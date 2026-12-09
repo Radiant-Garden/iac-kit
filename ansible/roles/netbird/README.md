@@ -78,6 +78,13 @@ Rocky Linux 9, each fresh and after NetBird's own install script:
 - an enrolment with a key that is none is refused by NetBird, and the play
   shows its message without the key.
 
+And on two hosts in use, each enrolled, connected and set up by the install
+script, with client 0.76.3: an Ubuntu 24.04 host (the script's entry and key
+replaced, apt reading its sources cleanly afterwards) and an AlmaLinux 10
+host (no change at all). On both the peer's id, its address and the client's
+version were the same afterwards, the service was not restarted, the tunnel
+stayed up, and a second run changed nothing.
+
 Not tried: an enrolment that succeeds, and a host that is enrolled and
 disconnected (step 5).
 
