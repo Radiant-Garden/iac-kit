@@ -1,0 +1,25 @@
+---
+# The Red Hat family: NetBird's dnf repository. dnf fetches the signing key
+# itself and checks both the packages and the repository's own data.
+#
+# NetBird's install script writes the same repository under the same id to
+# the same file, so a host it set up is taken over as it is. Another id here
+# would give the repository twice.
+- name: NetBird's package repository
+  ansible.builtin.yum_repository:
+    name: NetBird
+    file: netbird
+    description: NetBird
+    baseurl: https://pkgs.netbird.io/yum/
+    enabled: true
+    gpgcheck: true
+    repo_gpgcheck: true
+    gpgkey: https://pkgs.netbird.io/yum/repodata/repomd.xml.key
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: NetBird
+  ansible.builtin.dnf:
+    name: netbird
+    state: present

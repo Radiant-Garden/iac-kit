@@ -1,0 +1,71 @@
+---
+# Debian and Ubuntu: NetBird's apt repository, with its signing key.
+
+# NetBird's own install script writes the repository as a list file with a
+# key of its own. apt refuses to read its sources at all when one repository
+# is named twice with two keys, so what the script left goes before this
+# role's entry comes.
+- name: What the vendor's install script left
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/apt/sources.list.d/netbird.list
+    - /usr/share/keyrings/netbird-archive-keyring.gpg
+
+- name: Packages the repository tasks need
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - python3-debian
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Directory for repository keys
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Look for the signing key
+  ansible.builtin.stat:
+    path: /etc/apt/keyrings/netbird.asc
+  register: netbird_key
+
+# The packages are checked against this key by apt. The key itself comes
+# over TLS; netbird_apt_key_checksum pins it. A key that is there is kept
+# unless a checksum says which one it has to be.
+- name: NetBird's signing key
+  when: not netbird_key.stat.exists or netbird_apt_key_checksum | length > 0
+  ansible.builtin.get_url:
+    url: https://pkgs.netbird.io/debian/public.key
+    dest: /etc/apt/keyrings/netbird.asc
+    owner: root
+    group: root
+    mode: "0644"
+    checksum: "{{ netbird_apt_key_checksum | default(omit, true) }}"
+
+# The repository task needs python3-debian also for a dry run, and a dry run
+# has not installed it above.
+- name: Look for python3-debian
+  ansible.builtin.stat:
+    path: /usr/lib/python3/dist-packages/debian
+  register: netbird_python_debian
+
+- name: NetBird's package repository
+  when: not ansible_check_mode or netbird_python_debian.stat.exists
+  ansible.builtin.deb822_repository:
+    name: netbird
+    types: deb
+    uris: https://pkgs.netbird.io/debian
+    suites: stable
+    components: main
+    signed_by: /etc/apt/keyrings/netbird.asc
+  register: netbird_repository
+
+- name: NetBird
+  ansible.builtin.apt:
+    name: netbird
+    update_cache: "{{ netbird_repository is changed and not ansible_check_mode }}"

@@ -17,7 +17,7 @@ ansible-galaxy collection install -r requirements.yml
 
 | Role | |
 |---|---|
-| [`netbird`](roles/netbird/README.md) | the NetBird client on a host or guest: installed from the signed package repository and enrolled under the host's name |
+| [`netbird`](roles/netbird/README.md) | the NetBird client on a host or guest: installed from the signed package repository (apt or dnf) and enrolled under the host's name |
 
-Needs ansible-core 2.16 or later. The roles are written for Debian and
-Ubuntu.
+Needs ansible-core 2.16 or later. Each role says which systems it is written
+for.
