@@ -142,9 +142,18 @@ TF
           elif $t == "MX" then "mx:", (.values[] | "  - \(if . == "0 ." then . else host end | tojson)")
           elif $t == "CAA" then "caa:", (.values[] | "  - \(tojson)")
           else empty end;
-      # An address that several names share is one fact: worth one name.
+      # Names in lines of at most $width characters, a comma after each but the last.
+      def wrapped($width): reduce .[] as $n ([""];
+          if .[-1] == "" then .[-1] = $n
+          elif (.[-1] | length) + 2 + ($n | length) < $width then .[-1] += ", " + $n
+          else .[-1] += "," | . + [$n] end);
+      # An address that several names share is one fact: worth one name. The
+      # IPv4 and the IPv6 address of one server sit on the same names, and
+      # are one named address with both.
       ([$zones | to_entries[] | .key as $zone | .value[] | select(.type == "A" or .type == "AAAA") | {zone: $zone, name, value: .values[]}]
-        | group_by(.value) | map(select(length > 1) | "#     \(.[0].value) on " + (map(if .name == "@" then .zone else "\(.name).\(.zone)" end) | unique | join(", ")))) as $shared
+        | group_by(.value) | map({value: .[0].value, names: (map(if .name == "@" then .zone else "\(.name).\(.zone)" end) | unique)})
+        | map(select(.names | length > 1)) | group_by(.names)
+        | map("#     \(map(.value) | sort_by(contains(":")) | join(" and ")) on:", (.[0].names | wrapped(66)[] | "#       \(.)"))) as $shared
     | "# A first records file, written by bin/dns init from listings of the zones.",
       "# Every record stands here as its zone holds it, so bin/dns audit reports no",
       "# difference against the same listings. Left out: NS and SOA of each zone,",

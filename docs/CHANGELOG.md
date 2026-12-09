@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 module outputs may change in any minor release; such changes are listed under
 **Breaking**.
 
+## [Unreleased]
+
+### Changed
+
+- `bin/dns init`: in the header, the names that share an address are listed
+  in short lines, and the IPv4 and the IPv6 address of one server stand
+  together when they sit on the same names.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added

@@ -192,7 +192,7 @@ if "$dns" -c "$catalog" init "$listing" >"$tmp/init.yml" 2>"$tmp/stderr"; then
   else
     fail "init: audit after init: status $status: $out"
   fi
-  for want in 'mail: none' 'svc.example.org: {}' '"@":' 'ttl: { txt: 3600 }' 'other: { SRV: ["10 5 5060 sip.example.net."] }' '  - "0 example-org.mail.example.net"' 'cname: autodiscover.example.net' 'a: 203.0.113.10   # address' '203.0.113.5 on example.org, www.example.org'; do
+  for want in 'mail: none' 'svc.example.org: {}' '"@":' 'ttl: { txt: 3600 }' 'other: { SRV: ["10 5 5060 sip.example.net."] }' '  - "0 example-org.mail.example.net"' 'cname: autodiscover.example.net' 'a: 203.0.113.10   # address' '#     203.0.113.5 and 2001:db8::5 on:' '#       example.org, www.example.org'; do
     grep -qF -- "$want" "$tmp/init.yml" && echo "ok   init: $want" || fail "init does not write $want: $(cat "$tmp/init.yml")"
   done
   for not in '_acme-challenge' 'wiki-svc-example-org' 'ns1.example.net' 'hostmaster'; do
@@ -201,6 +201,14 @@ if "$dns" -c "$catalog" init "$listing" >"$tmp/init.yml" 2>"$tmp/stderr"; then
 else
   fail "init: $(cat "$tmp/stderr")"
 fi
+# Many names on one address: the header stays readable.
+jq '.public["example.org"] += [range(12) | {name: "site-number-\(.)", type: "A", ttl: null, values: ["203.0.113.5"]}]' "$listing" >"$tmp/many.json"
+if "$dns" -c "$catalog" init "$tmp/many.json" >"$tmp/many.yml" 2>"$tmp/stderr" && [[ $(grep -c "site-number-" <(grep '^#' "$tmp/many.yml")) -ge 4 ]] && ! grep '^#' "$tmp/many.yml" | grep -qE '.{81}'; then
+  echo "ok   init: names that share an address are listed in lines of at most 80 characters"
+else
+  fail "init: the header with many names: $(grep '^#' "$tmp/many.yml") $(cat "$tmp/stderr")"
+fi
+grep -qF "#     203.0.113.5 on:" "$tmp/many.yml" && grep -qF "#     2001:db8::5 on:" "$tmp/many.yml" && echo "ok   init: two addresses on different sets of names stay two entries" || fail "init: addresses on different names were joined: $(grep '^#' "$tmp/many.yml")"
 out=$("$dns" -c "$catalog" init 2>&1) && status=0 || status=$?
 [[ $status -eq 2 ]] && echo "ok   init: no listing is wrong use" || fail "init without a listing: status $status: $out"
 out=$("$dns" -c "$catalog" -f "$examples/nope.yml" init "$listing" 2>&1 >/dev/null) && status=0 || status=$?
