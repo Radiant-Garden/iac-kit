@@ -10,12 +10,14 @@ public:
         txt: "v=spf1 +a +mx ?all"                # refuses nobody
       shop: { cname: store.example.org }         # a name of this zone that has no record
       erp: { cname: gone.example.net }           # outside the file: only `probe` can tell
-      old: { a: 203.0.113.9, ttl: { a: 60 } }    # asked again every minute
+      old: { a: 203.0.113.9, ttl: { a: 60 } }    # a short TTL somebody chose: no warning
   example.com:
     records:
       "@": { mx: ["10 mail.example.com"], txt: "v=spf1 mx ~all" }
       mail: { cname: host.example.com }          # the MX host has no address of its own
       host: { a: 203.0.113.20 }
-      _dmarc: { txt: "v=DMARC1; p=none; ruf=mailto:reports@example.net" }   # reports leave the file's zones
+      _dmarc:                                    # reports leave the file's zones; a mail record asked again every minute
+        txt: "v=DMARC1; p=none; ruf=mailto:reports@example.net"
+        ttl: { txt: 60 }
   svc.example.org: {}
   acme.example.com: { mail: none }

@@ -35,7 +35,7 @@ A full root with three zones in two projects:
 | TXT | quoted strings of at most 255 characters, a longer value in several pieces; `"` and `\` escaped |
 | CAA and every type under `other` | as written |
 | a TTL | the TTL; none where the zone's default applies |
-| a `note` | the comment of each record of that name |
+| a `note` | the comment of each record of that name. In a plan a new or changed comment reads as one record removed and one added (`- { value }`, `+ { value, comment }`), with the same value in both: the provider keeps the records of a set as a set |
 | `protect: true` | change protection on the record sets of that name |
 
 NS and SOA of the zone itself are never in the list and never written.
@@ -51,7 +51,9 @@ stops with "RRSet(s) is/are change protected" (status 423).
 
 - **To change a protected record,** drop `protect` in the same edit. The plan
   then shows the protection going off next to the change, and one apply does
-  both. Put `protect: true` back afterwards.
+  both. Put `protect: true` back afterwards. This goes for its `note` and its
+  TTL as well: Hetzner refuses every change of a protected record set, also
+  one that leaves what the name answers as it is.
 - **To remove a protected record,** it takes two applies: drop `protect` and
   apply, then remove the record. A record whose lines are gone from the file
   has nothing left that could switch its protection off, so the apply fails
@@ -116,7 +118,12 @@ tofu show -json | bin/dns takeover --state - --call example.org=dns_public listi
 It prints one `moved` block per record set of the state that the file
 states, the `import` block for what is in a zone and the file but not in the
 state, and as comments what the apply would create and what it would destroy.
-Only record sets are read from the state.
+
+- **Which call a zone belongs to:** the one named with `--call`; without it,
+  the call the state shows writing that zone already; a name is made up
+  (`dns_<zone>`) only for a zone no call writes yet.
+- **The state holds secrets in plain text.** Pipe it in as above, so that it
+  is never a file. Only its record sets are read.
 
 Check with `bin/dns audit` before and after: no difference before means the
 file states the zone as it is, and then the plan has nothing to change in a

@@ -225,15 +225,32 @@ mistake. It never fails; a person decides.
 - a CNAME, MX or SRV that points at a name of the file's own zones which has
   no record, and an MX host without an address of its own;
 - a private address in a public zone;
-- a TTL under 300 seconds.
+- a TTL under 300 seconds on a mail record (MX, SPF, DMARC). Elsewhere a
+  short TTL is a choice somebody made, and `lint` leaves it alone.
 
 `bin/dns probe` asks the network about what the file points at outside
 itself: every CNAME target, MX host and DMARC report domain that lies in none
 of the file's zones. A target that is gone is more than untidy: whoever
-registers it next answers under your name. With `--tls` it also asks every
-public name that points outside, or at a fixed address, whether it answers on
-443 with a certificate that is not its own. `probe` needs `dig` (and `curl`
-for `--tls`), depends on where it is run from, and is never part of a plan.
+registers it next answers under your name.
+
+- A host (a CNAME target, an MX host) has to exist and have an address.
+- The target of a CNAME at an `_underscore` name (a DKIM selector) only has
+  to exist: it holds a TXT record, never an address.
+
+With `--connect` it also connects to what every public name points at when
+that is outside the root: the target of a CNAME, or an address stated in the
+file. It asks the target as if it were the name, so what is tested is what
+the file says, also when the public zone says something else or nothing yet.
+
+- A certificate that is not for the name is a **finding**: something else
+  answers there.
+- No answer on 443 and on 80 is a **hint**, shown and not counted: what the
+  name points at may be gone, or it speaks neither (a VPN gateway looks the
+  same). It is the one sign of an address that went back to its provider.
+
+`probe` needs `dig` (and `curl` for `--connect`), depends on where it is run
+from, and is never part of a plan. Its exit status is 1 when there is a
+finding.
 
 ## Limits
 

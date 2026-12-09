@@ -198,28 +198,36 @@ for want in \
   "points at store.example.org, which has no record in this file" \
   "points at mail.example.com, which has no address of its own" \
   "a private address in a public zone: 100.64.0.5" \
-  "a TTL of 60 seconds" \
+  "a TTL of 60 seconds on a mail record" \
   "lint: 9 warnings"; do
   grep -qF -- "$want" <<<"$out" && echo "ok   lint: $want" || fail "lint does not say \"$want\": $out"
 done
 [[ $(weak --json lint | jq 'length') -eq 9 ]] && echo "ok   lint: --json lists the warnings" || fail "lint --json"
+grep -qE "old +A " <<<"$out" && fail "lint warns about a short TTL that is no mail record: $out" || echo "ok   lint: a short TTL elsewhere is left to whoever chose it"
 
 # ── Probe ───────────────────────────────────────────────────────────────────
-# Stand-ins for dig and curl: one name is gone, one exists without an address,
-# one name answers on 443 with somebody else's certificate.
+# Stand-ins for dig and curl. One target is gone, one host exists without an
+# address, the target of a DKIM CNAME exists and has no address either (it
+# holds a TXT record); one name answers on 443 with a certificate that is not
+# its own, one answers nothing at all.
 mkdir "$tmp/net"
 cat >"$tmp/net/dig" <<'DIG'
 #!/usr/bin/env bash
 name=${*: -2:1}; type=${*: -1}
 case $name in
   gone.example.net) echo ";; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 1" ;;
-  autodiscover.example.net) echo ";; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1" ;;
+  autodiscover.example.net | selector1-example-org._domainkey.example.net) echo ";; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1" ;;
   *) echo ";; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1"; printf '%s.\t300\tIN\t%s\tvalue\n' "$name" "$type" ;;
 esac
 DIG
-cat >"$tmp/net/curl" <<'CURL'
+cat >"$tmp/net/curl" <<CURL
 #!/usr/bin/env bash
-case "$*" in *https://old.example.org/*) exit 60 ;; *https://erp.example.org/*) exit 7 ;; esac
+echo "\$*" >>"$tmp/curl-args"
+case "\$*" in
+  *old.example.org:443:*) exit 60 ;;
+  *//example.org/*) exit 7 ;;
+  *erp.example.org*) exit 6 ;;
+esac
 exit 0
 CURL
 chmod +x "$tmp/net/dig" "$tmp/net/curl"
@@ -229,10 +237,14 @@ probe() { # probe <description> <status> <needle> <file> [option]
   if [[ $status -eq $want ]] && grep -qF -- "$needle" <<<"$out"; then echo "ok   $what"; else fail "$what: status $status (want $want), \"$needle\" not in: $out"; fi
 }
 probe "probe: a name that is gone is found" 1 "gone.example.net does not exist" "$examples/lint/records.yml"
-probe "probe: a name that exists without an address is found" 1 "autodiscover.example.net exists but has no address" "$examples/records.yml"
+probe "probe: a host that exists without an address is found" 1 "autodiscover.example.net exists but has no address" "$examples/records.yml"
 probe "probe: names inside the file's own zones are not asked" 1 "probe: 2 asked, 1 findings" "$examples/lint/records.yml"
-probe "probe: --tls finds a certificate that is not the name's" 1 "https://old.example.org answers with a certificate that is not for this name" "$examples/lint/records.yml" --tls
-probe "probe: no answer on 443 is no finding" 1 "probe: 6 asked, 2 findings" "$examples/lint/records.yml" --tls
+out=$(PATH="$tmp/net:$PATH" run probe 2>&1) || true
+grep -qF "selector1" <<<"$out" && fail "probe expects an address behind a DKIM CNAME: $out" || echo "ok   probe: the target of a CNAME at an _underscore name needs no address"
+probe "probe: --connect finds a certificate that is not the name's" 1 "203.0.113.9 answers https://old.example.org with a certificate that is not for this name" "$examples/lint/records.yml" --connect
+probe "probe: no answer on 443 and 80 is a hint, not a finding" 1 "probe: 6 asked, 2 findings, 1 hints" "$examples/lint/records.yml" --connect
+probe "probe: the hint says what it cannot know" 1 "a service on another port looks the same" "$examples/lint/records.yml" --connect
+grep -qF -- "--connect-to old.example.org:443:203.0.113.9:443 https://old.example.org/" "$tmp/curl-args" && echo "ok   probe: what is asked is the address the file states, under the name" || fail "probe does not ask the address the file states: $(cat "$tmp/curl-args")"
 out=$(PATH="$tmp/net:$PATH" "$dns" -c "$catalog" -f "$examples/dns-off.yml" probe 2>&1) && status=0 || status=$?
 [[ $status -eq 0 ]] && grep -qF "probe: 0 asked, 0 findings" <<<"$out" && echo "ok   probe: nothing to ask is fine" || fail "probe with nothing to ask: status $status: $out"
 
@@ -256,6 +268,12 @@ if out=$(run takeover --state "$state" --call example.org=dns_public "$listing" 
 else
   fail "takeover: $out"
 fi
+if out=$(run takeover --state "$state" "$listing" 2>&1) && grep -qF "# example.org: module.dns_public" <<<"$out" && ! grep -qF 'from = module.' <<<"$out"; then
+  echo "ok   takeover: without --call, the call that writes a zone already is kept"
+else
+  fail "takeover without --call renames a call: $out"
+fi
+grep -qF "# acme.example.com: module.dns_acme_example_com" <<<"$out" && echo "ok   takeover: a name is made up only for a zone no call writes yet" || fail "takeover: no made-up name for a zone without a call: $out"
 if out=$(run takeover --state - --call example.org=dns_public <"$state" 2>&1) && grep -qF "no listing given" <<<"$out" && ! grep -qF "import {" <<<"$out"; then
   echo "ok   takeover: the state can come on standard input; without a listing nothing is imported"
 else
