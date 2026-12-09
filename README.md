@@ -21,10 +21,12 @@ schema/dns.v1.schema.json       structure and types of dns/records.yml
 schema/secrets.v1.schema.json   structure and types of secrets/register.yml
 tofu/modules/catalog/           validates and normalises the catalog (outputs only)
 tofu/modules/dns/               one list of every DNS record, from catalog and records file (outputs only)
+tofu/modules/dns-hetzner/       writes one public zone at Hetzner from that list
 tofu/modules/secrets/           validates the register and checks it against an inventory
 tofu/modules/secrets-sops/      reads SOPS files without decrypting them: the inventory
 examples/catalog/               an example catalog, its expected output, invalid catalogs
 examples/dns/                   an example records file, its expected list, invalid files, a listing
+examples/dns-hetzner/           an example root: three zones at Hetzner written from the list
 examples/secrets/               an example register with SOPS files, invalid registers
 ci/                             checks run by CI (and locally)
 docs/design.md                  what the kit is for, how it works, the rules it is built by
@@ -138,7 +140,11 @@ bin/dns audit listing.json                 # only in code, only in the zone, or 
 The file format, the rules and the listing format are in
 [`tofu/modules/dns/README.md`](tofu/modules/dns/README.md). A repository
 that manages its DNS elsewhere has no records file and leaves this out.
-Nothing writes records yet; the drivers that do are separate modules.
+
+Writing the records is a driver's job, one per place they are kept.
+[`dns-hetzner`](tofu/modules/dns-hetzner/README.md) writes a public zone at
+Hetzner, one call per zone, and describes how a zone that already holds
+records is taken over without changing it. Internal zones have no driver yet.
 
 ## Credentials
 
@@ -252,6 +258,8 @@ ci/validate.sh                                   # tofu validate, every module a
 tofu -chdir=tofu/modules/catalog init -backend=false
 tofu -chdir=tofu/modules/catalog test            # output = expected.json, invalid catalogs fail
 tofu -chdir=tofu/modules/dns test                # same for the DNS records (init first, as above)
+tofu -chdir=tofu/modules/dns-hetzner test        # what would be written, with a mocked provider
+tofu -chdir=examples/dns-hetzner test            # the example root with three zones, mocked as well
 tofu -chdir=tofu/modules/secrets test            # same for the register
 tofu -chdir=tofu/modules/secrets-sops test       # reads the example's SOPS files
 CHECK_JSONSCHEMA="pipx run check-jsonschema==0.33.0" ci/check-examples.sh

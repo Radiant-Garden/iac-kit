@@ -169,4 +169,5 @@ of public zones at Hetzner.
 - IPv6 addresses are compared as written, apart from case: `2001:db8::5` and
   `2001:db8:0::5` count as different.
 - Internal zones have no listing yet, so `audit` does not compare them.
-- Nothing writes records yet. The drivers that do are separate modules.
+- This module writes nothing. Drivers do: [`dns-hetzner`](../dns-hetzner/README.md)
+  for public zones at Hetzner; internal zones have none yet.

@@ -1,8 +1,10 @@
 # Internal planning documents: they name a customer and must never be published.
 /int_docs/
 
-# OpenTofu working files. The kit has no state; examples and tests only plan.
+# OpenTofu working files. The kit has no state; examples and tests only plan,
+# so no root here pins provider versions with a lock file either.
 .terraform/
+.terraform.lock.hcl
 *.tfstate
 *.tfstate.*
 *.tfplan
