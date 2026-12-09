@@ -81,8 +81,14 @@ added, and each policy was updated in place to its new name and one more
 source; the plan after the apply was empty, and access was the same before
 and after, for a device in the general group and for one outside it.
 
-Not tried: a routing peer that has enrolled (it would switch routing on for a
-real machine), and whether traffic then reaches a routed device.
+A routed network is in use too, with a routing peer that has enrolled: the
+network, its router, a range and its policy were created, and the plan after
+was empty. From a peer in a group the role names, hosts in the range are
+reached on every protocol; a machine in no such group has no path to the
+range.
+
+Not tried: two routing peers on one network, and a single routed device (an
+address, not a range) with its name in the internal zone.
 
 ## Limits
 

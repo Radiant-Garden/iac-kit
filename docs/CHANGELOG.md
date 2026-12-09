@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 module outputs may change in any minor release; such changes are listed under
 **Breaking**.
 
+## [Unreleased]
+
+### Changed
+
+- The READMEs of `netbird` and `dns-netbird-zone` say what has been proven
+  since 0.5.0: a routed network with a routing peer that has enrolled, and
+  traffic through it. No code changed.
+
 ## [0.5.0] - 2026-12-09
 
 ### Added

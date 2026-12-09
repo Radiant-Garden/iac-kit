@@ -61,6 +61,9 @@ And in use: a zone and its records were moved into this module without a
 change, and the names resolve on a client in the distribution group as
 before.
 
+Not tried: the record of a routed device, an A record with an address behind
+a routing peer, resolved and then reached.
+
 ## Limits
 
 - The zone has `prevent_destroy`: replacing it would take every record
