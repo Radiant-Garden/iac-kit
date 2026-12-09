@@ -1,0 +1,29 @@
+---
+argument_specs:
+  main:
+    short_description: The NetBird client on a host or guest.
+    options:
+      netbird_setup_key:
+        type: str
+        default: ""
+        no_log: true
+        description: The setup key for the first enrolment. Not needed once the peer is enrolled.
+      netbird_hostname:
+        type: str
+        description: The peer's name in NetBird. Default is the inventory name of the host.
+      netbird_disable_dns:
+        type: bool
+        default: false
+        description: Keep the host's own resolver.
+      netbird_disable_client_routes:
+        type: bool
+        default: false
+        description: Take no routes from other peers.
+      netbird_management_url:
+        type: str
+        default: ""
+        description: The management server of a NetBird you run yourself. Empty for NetBird's own.
+      netbird_apt_key_checksum:
+        type: str
+        default: ""
+        description: The checksum of the repository's signing key ("sha256:<hex>"), to accept only that key.

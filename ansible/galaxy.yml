@@ -1,0 +1,24 @@
+# The Ansible half of the kit. Installed from git, at the same tag as the
+# OpenTofu modules:
+#
+#   collections:
+#     - name: https://github.com/Radiant-Garden/iac-kit.git#/ansible
+#       type: git
+#       version: v0.6.0
+namespace: radiantgarden
+name: iac_kit
+# One version for the whole kit: the tag it is released under.
+version: 0.6.0
+readme: README.md
+authors:
+  - Radiant Garden
+description: Roles for hosts that run internal services behind NetBird, to go with the kit's OpenTofu modules.
+license:
+  - Apache-2.0
+tags:
+  - infrastructure
+  - networking
+repository: https://github.com/Radiant-Garden/iac-kit
+dependencies: {}
+build_ignore:
+  - "*.tar.gz"

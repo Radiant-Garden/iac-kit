@@ -1,0 +1,14 @@
+---
+# Example play: the NetBird client on every guest, enrolled with the setup
+# key the OpenTofu root made. The key is read when the play runs and never
+# stored.
+- name: NetBird on every guest
+  hosts: all
+  become: true
+  roles:
+    - role: radiantgarden.iac_kit.netbird
+      vars:
+        netbird_setup_key: "{{ lookup('ansible.builtin.env', 'NETBIRD_SETUP_KEY') }}"
+        # A guest that runs one service only takes connections in.
+        netbird_disable_dns: true
+        netbird_disable_client_routes: true

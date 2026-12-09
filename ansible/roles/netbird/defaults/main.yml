@@ -1,0 +1,22 @@
+---
+# The setup key the peer enrols with. Only needed the first time: afterwards
+# the peer has an identity of its own on the host. Never write it into a
+# file; hand it in from where it is kept (an OpenTofu output, a vault).
+netbird_setup_key: ""
+
+# The peer's name in NetBird. OpenTofu looks peers up by the name of the
+# instance, so the two have to be the same.
+netbird_hostname: "{{ inventory_hostname }}"
+
+# For a host that only takes connections in (a guest that runs one service):
+# keep its own resolver, and take no routes from other peers. Off by default,
+# which is how the client behaves by itself.
+netbird_disable_dns: false
+netbird_disable_client_routes: false
+
+# The management server of a NetBird you run yourself. Empty: NetBird's own.
+netbird_management_url: ""
+
+# The SHA-256 of the repository's signing key, as "sha256:<hex>", to accept
+# only that key. Empty: whatever the repository serves over TLS.
+netbird_apt_key_checksum: ""

@@ -1,0 +1,128 @@
+---
+# The NetBird client on a host or guest: installed from the signed package
+# repository, running as a service, enrolled once under the host's name.
+#
+# A peer that is enrolled is left alone: no second enrolment, no change of
+# its name or its switches. What NetBird knows it by (its id, its address)
+# stays as it is.
+
+- name: Know what kind of system this is
+  ansible.builtin.setup:
+    gather_subset: [min]
+  when: ansible_facts['os_family'] is not defined
+
+- name: The system is one this role knows
+  ansible.builtin.assert:
+    that: ansible_facts['os_family'] in ['Debian', 'RedHat']
+    fail_msg: >-
+      {{ inventory_hostname }} runs {{ ansible_facts['distribution'] | default('an unknown system') }}.
+      This role installs NetBird on Debian and Ubuntu (apt) and on the
+      Red Hat family (dnf).
+    quiet: true
+
+# In a container the tunnel device has to be handed in by the host; without
+# it the client installs and then cannot connect.
+- name: Look for the tunnel device
+  ansible.builtin.stat:
+    path: /dev/net/tun
+  register: netbird_tun
+
+- name: The tunnel device is there
+  ansible.builtin.assert:
+    that: netbird_tun.stat.exists and netbird_tun.stat.ischr
+    fail_msg: >-
+      {{ inventory_hostname }} has no /dev/net/tun. In a container the host
+      has to pass the device in; do that, restart the container and run this
+      again.
+    quiet: true
+
+# A dry run cannot say what would happen after a package it did not install.
+# So on a host without NetBird it stops here and says so; on a host that has
+# NetBird, however it got there, it goes through everything.
+- name: Look for the client
+  ansible.builtin.stat:
+    path: /usr/bin/netbird
+  register: netbird_binary
+
+- name: A dry run on a host without NetBird ends here
+  ansible.builtin.debug:
+    msg: >-
+      {{ inventory_hostname }} has no NetBird yet. A real run adds the
+      package repository, installs the client and enrols the host.
+  when: ansible_check_mode and not netbird_binary.stat.exists
+
+- name: Install, run and enrol
+  when: not (ansible_check_mode and not netbird_binary.stat.exists)
+  block:
+    - name: Install from NetBird's package repository
+      ansible.builtin.include_tasks: "install-{{ ansible_facts['os_family'] | lower }}.yml"
+
+    # The package sets the service up by itself today; this is for one that does not.
+    - name: NetBird as a service
+      ansible.builtin.command: netbird service install
+      args:
+        creates: /etc/systemd/system/netbird.service
+
+    - name: The service runs, and starts with the host
+      ansible.builtin.systemd_service:
+        name: netbird
+        enabled: true
+        state: started
+
+    # Read-only, so it runs in check mode too: the steps below depend on it.
+    - name: Ask the client where it stands
+      ansible.builtin.command: netbird status
+      register: netbird_status
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    # "NeedsLogin" is what the client says while it has no identity yet.
+    - name: Enrol
+      when: "'NeedsLogin' in (netbird_status.stdout | default(''))"
+      block:
+        - name: A setup key is given
+          ansible.builtin.assert:
+            that: netbird_setup_key | length > 0
+            fail_msg: >-
+              {{ inventory_hostname }} is not enrolled in NetBird, and
+              netbird_setup_key is empty. Hand the key in from where it is kept.
+            quiet: true
+
+        # The key goes in through the environment: on the command line every
+        # user of the host could read it. Nothing of this task is logged; what
+        # the client answered is shown by the next one, without the key.
+        - name: Connect under the host's name
+          ansible.builtin.command:
+            argv: >-
+              {{
+                ['netbird', 'up',
+                 '--hostname', netbird_hostname,
+                 '--disable-dns=' ~ (netbird_disable_dns | bool | lower),
+                 '--disable-client-routes=' ~ (netbird_disable_client_routes | bool | lower)]
+                + (['--management-url', netbird_management_url] if netbird_management_url else [])
+              }}
+          environment:
+            NB_SETUP_KEY: "{{ netbird_setup_key }}"
+          no_log: true
+          register: netbird_up
+          failed_when: false
+          changed_when: netbird_up.rc == 0
+
+        - name: The enrolment worked
+          when: not ansible_check_mode
+          ansible.builtin.assert:
+            that: netbird_up.rc == 0
+            fail_msg: >-
+              {{ inventory_hostname }} could not enrol:
+              {{ (netbird_up.stderr ~ ' ' ~ netbird_up.stdout) | replace(netbird_setup_key, '<the setup key>') | trim }}
+            quiet: true
+
+    # Enrolled, and not connected right now: connect, and change nothing else.
+    - name: Connect again
+      ansible.builtin.command: netbird up
+      when:
+        - netbird_status.rc | default(1) == 0
+        - "'NeedsLogin' not in netbird_status.stdout"
+        - "'Management: Connected' not in netbird_status.stdout"
+      changed_when: true
