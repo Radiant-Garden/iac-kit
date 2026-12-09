@@ -110,7 +110,7 @@ expect() { # expect <description> <needle> <command...>
   fi
 }
 
-expect "check summarises" "ok: 4 zones, 45 records (25 from the catalog, 17 from the file, 3 from mail: none)" check
+expect "check summarises" "ok: 4 zones, 46 records (25 from the catalog, 17 from the file, 4 from mail: none)" check
 expect "zones tells public from internal for one domain" "written by netbird-zone" zones
 expect "list shows a derived challenge name" "wiki-svc-example-org.acme.example.com" list svc.example.org
 expect "list says what an address from Tofu points to" "→ address web (from Tofu)" list example.org
@@ -121,7 +121,8 @@ expect "show says which records are protected, and the note" "note: Scanner on t
 expect "show marks a protected record" "[records]  protected" show example.org
 expect "show finds a name by its full name" "v=DMARC1; p=quarantine" show _dmarc.example.org
 expect "show gives the TTL where one is stated" "(ttl 3600)" show example.org
-expect "mail: none gives the three records" "v=DMARC1; p=reject;" list acme.example.com
+expect "mail: none gives the four records" "v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s" list acme.example.com
+expect "mail: none revokes DKIM under every selector" "v=DKIM1; p=" show '*._domainkey.acme.example.com'
 expect "a CNAME without a dot is a name of the zone" "nas.svc.example.org" show files
 expect "--json answers in JSON" '"fqdn": "scanner.svc.example.org"' --json show scanner
 expect "--addresses fills in what Tofu supplies" "203.0.113.5" --addresses "$examples/addresses.json" show www.example.org
@@ -148,9 +149,9 @@ audit() { # audit <description> <status> <needle> <arguments...>
   fi
 }
 
-audit "audit: the listing matches; NS and SOA are left out, a token of an ACME client is shown and left alone" 0 "audit: 27 records match (4 by name and type only), 0 differences, 1 zones without a listing, 1 ACME tokens left alone" audit "$listing"
+audit "audit: the listing matches; NS and SOA are left out, a token of an ACME client is shown and left alone" 0 "audit: 28 records match (4 by name and type only), 0 differences, 1 zones without a listing, 1 ACME tokens left alone" audit "$listing"
 audit "audit: a token at a challenge target is named as such" 0 "at a challenge target of the catalog" audit "$listing"
-audit "audit: with the root's addresses every value is compared" 0 "audit: 27 records match, 0 differences" --addresses "$examples/addresses.json" audit "$listing"
+audit "audit: with the root's addresses every value is compared" 0 "audit: 28 records match, 0 differences" --addresses "$examples/addresses.json" audit "$listing"
 audit "audit: a zone without a listing is named, and is no difference" 0 "internal/svc.example.org" audit "$listing"
 
 change() { jq "$1" "$listing" >"$tmp/listing.json"; }
@@ -187,7 +188,7 @@ if "$dns" -c "$catalog" init "$listing" >"$tmp/init.yml" 2>"$tmp/stderr"; then
   if out=$("$dns" -c "$catalog" -f "$tmp/init.yml" check 2>&1); then echo "ok   init: the file it writes passes every rule"; else fail "init: its file breaks a rule: $out"; fi
   schema_ok "$tmp/init.yml" && echo "ok   init: and the schema" || fail "init: its file does not pass the schema"
   out=$("$dns" -c "$catalog" -f "$tmp/init.yml" audit "$listing" 2>&1) && status=0 || status=$?
-  if [[ $status -eq 0 ]] && grep -qF "audit: 27 records match, 0 differences" <<<"$out"; then
+  if [[ $status -eq 0 ]] && grep -qF "audit: 28 records match, 0 differences" <<<"$out"; then
     echo "ok   init: audit finds no difference against the listing it came from"
   else
     fail "init: audit after init: status $status: $out"

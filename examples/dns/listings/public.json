@@ -39,7 +39,7 @@
         "type": "TXT",
         "ttl": null,
         "values": [
-          "v=DMARC1; p=reject;"
+          "v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s"
         ]
       },
       {
@@ -48,6 +48,14 @@
         "ttl": null,
         "values": [
           "Zm9vYmFyLXRva2VuLWxlZnQtYmVoaW5k"
+        ]
+      },
+      {
+        "name": "*._domainkey",
+        "type": "TXT",
+        "ttl": null,
+        "values": [
+          "v=DKIM1; p="
         ]
       }
     ],

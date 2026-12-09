@@ -10,6 +10,13 @@ module outputs may change in any minor release; such changes are listed under
 
 ### Changed
 
+- `mail: none` is stricter, and four records instead of three. DMARC now
+  reads `v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s` (subdomains too,
+  strict alignment), and there is an empty DKIM key under every selector
+  (`*._domainkey`, `v=DKIM1; p=`), so that a signature in the domain's name
+  fails. A zone that has `mail: none` gets one record changed and one added
+  with the next apply.
+
 - The READMEs of `netbird` and `dns-netbird-zone` say what has been proven
   since 0.5.0: a routed network with a routing peer that has enrolled and
   traffic through it; two routing peers on one network, with one taking over

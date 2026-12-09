@@ -131,7 +131,8 @@ TF
           and (($zone == $services and .type == "CNAME" and (.name as $n | $challenge_names | index($n))) | not)));
       def no_mail: (map(select(.name == "@" and .type == "MX")) | length == 1 and .[0].values == ["0 ."] and .[0].ttl == null)
         and (map(select(.name == "@" and .type == "TXT")) | length == 1 and .[0].values == ["v=spf1 -all"] and .[0].ttl == null)
-        and (map(select(.name == "_dmarc" and .type == "TXT")) | length == 1 and .[0].values == ["v=DMARC1; p=reject;"] and .[0].ttl == null);
+        and (map(select(.name == "_dmarc" and .type == "TXT")) | length == 1 and .[0].values == ["v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s"] and .[0].ttl == null)
+        and (map(select(.name == "*._domainkey" and .type == "TXT")) | length == 1 and .[0].values == ["v=DKIM1; p="] and .[0].ttl == null);
       # The lines of one record set. txt, mx and caa are always lists, one
       # value a line: a second value is then one more line.
       def field: .type as $t
@@ -171,7 +172,7 @@ TF
       "public:",
       ($zones | keys[] as $zone | ($zones[$zone] | kept($zone)) as $sets
         | ($sets | no_mail) as $no_mail
-        | (if $no_mail then $sets | map(select((.name == "@" and (.type == "MX" or .type == "TXT")) or (.name == "_dmarc" and .type == "TXT") | not)) else $sets end) as $sets
+        | (if $no_mail then $sets | map(select((.name == "@" and (.type == "MX" or .type == "TXT")) or ((.name == "_dmarc" or .name == "*._domainkey") and .type == "TXT") | not)) else $sets end) as $sets
         | if ($sets | length) == 0 and ($no_mail | not) then "  \($zone | y): {}"
           else
             "  \($zone | y):",

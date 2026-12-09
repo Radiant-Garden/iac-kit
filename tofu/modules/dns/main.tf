@@ -313,14 +313,19 @@ locals {
     ],
   )
 
-  # `mail: none`: the three records of a domain that sends and receives no
-  # mail. The SPF value joins whatever TXT the file states at the apex, since
-  # one record set holds every value of a name and type.
+  # `mail: none`: the four records of a domain that sends and receives no
+  # mail. A null MX refuses mail to it; SPF says no server sends as it; DMARC
+  # tells receivers to reject what claims to, also for subdomains and with
+  # strict alignment; an empty DKIM key under every selector makes any
+  # signature in its name fail. The SPF value joins whatever TXT the file
+  # states at the apex, since one record set holds every value of a name and
+  # type.
   mail_sets = flatten([
     for z in local.zone_list : [
       { horizon = "public", zone = z.zone, name = "@", path = "", ttl_key = "", type = "MX", values = ["0 ."], to = null, source = "mail", detail = "no mail" },
       { horizon = "public", zone = z.zone, name = "@", path = "", ttl_key = "", type = "TXT", values = ["v=spf1 -all"], to = null, source = "mail", detail = "no mail" },
-      { horizon = "public", zone = z.zone, name = "_dmarc", path = "", ttl_key = "", type = "TXT", values = ["v=DMARC1; p=reject;"], to = null, source = "mail", detail = "no mail" },
+      { horizon = "public", zone = z.zone, name = "_dmarc", path = "", ttl_key = "", type = "TXT", values = ["v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s"], to = null, source = "mail", detail = "no mail" },
+      { horizon = "public", zone = z.zone, name = "*._domainkey", path = "", ttl_key = "", type = "TXT", values = ["v=DKIM1; p="], to = null, source = "mail", detail = "no mail" },
     ] if z.horizon == "public" && try(local.raw_zones.public[z.zone].mail, null) == "none"
   ])
 
@@ -404,7 +409,8 @@ locals {
     if s.horizon == "public" && try(local.raw_zones.public[s.zone].mail, null) == "none" && (
       (s.name == "@" && s.type == "MX") ||
       (s.name == "@" && s.type == "TXT" && length([for v in s.values : v if startswith(lower(v), "v=spf1")]) > 0) ||
-      (s.name == "_dmarc" && s.type == "TXT")
+      (s.name == "_dmarc" && s.type == "TXT") ||
+      (s.name == "*._domainkey" && s.type == "TXT")
     )
   ])
 
