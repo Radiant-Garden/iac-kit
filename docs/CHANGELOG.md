@@ -22,6 +22,11 @@ module outputs may change in any minor release; such changes are listed under
   not enrolled yet is left out with what points at it, and listed.
 - `examples/netbird`: a root with the three wired together.
 
+  The three were tried against NetBird with a catalog made for it: everything
+  is created, the plan right after is empty, and a peer added by hand stays
+  in a role's group and is removed from an app's. Not tried: a routing peer
+  that has enrolled.
+
 ### Changed
 
 - `bin/dns init`: in the header, the names that share an address are listed

@@ -58,16 +58,29 @@ setup key this module makes. So a new instance takes two applies: the first
 makes its group and policies, the play then starts the client, and the second
 puts the peer into the group. `pending` says what is waiting.
 
+## What has been tried against NetBird
+
+With provider 0.0.11, against NetBird's cloud, with a catalog made for it:
+
+- Everything is created, and the plan right after is empty: nothing drifts,
+  neither the order of peers in a group nor what NetBird fills in by itself.
+- Every policy names its own role's group, then the general groups the role
+  names, and the thing as its destination.
+- A role that opens everything becomes a policy with the protocol `all` and
+  no ports.
+- A device is kept as `<address>/32`, a network as its range, each in its
+  `res-` group; a policy takes that group as its destination.
+- A network is created before any of its routing peers has enrolled.
+- A peer somebody adds to a role's group stays; one added to an app's group
+  is removed by the next apply.
+- A setup key is created and read back from the output.
+
+Not tried: a routing peer that has enrolled (it would switch routing on for a
+real machine), and whether traffic then reaches a routed device.
+
 ## Limits
 
-- Tested with a mocked provider only; nothing here has been applied against
-  NetBird yet. The tests can tell the kinds of groups apart (an app's, a
-  role's, a resource's, a general one), not one role's group from another's.
-  How the provider takes a policy that opens every protocol, and so has no
-  ports, is not tried either.
 - The NetBird provider is before 1.0 (`0.0.11`). Pin it exactly in the root
   and raise it on purpose.
-- Routed networks are built as the provider's schema describes them; how
-  NetBird writes back a device's address (`<address>/32`) is not known yet.
 - A role's group is empty until somebody fills it. Until then only the
   general groups a role names reach the thing.

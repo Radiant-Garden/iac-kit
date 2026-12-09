@@ -107,7 +107,8 @@ resource "netbird_policy" "this" {
 resource "netbird_network" "this" {
   for_each    = local.networks
   name        = each.key
-  description = "Reached through ${join(", ", each.value.routers)}"
+  # Says who is meant to route, also while none of them has enrolled.
+  description = "Routing peers: ${join(", ", each.value.routers)}"
 }
 
 resource "netbird_network_router" "this" {

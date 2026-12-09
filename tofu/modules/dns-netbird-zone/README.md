@@ -47,11 +47,23 @@ module "dns_internal" {
 |---|---|
 | `records` | the zone is an internal zone of the list; a record has one value (NetBird keeps one per record); every record has a value; no peer's name lies inside the zone, since a CNAME cannot sit next to the peer's own record: the peer domain, an account setting, has to be another domain |
 
+## What has been tried against NetBird
+
+With provider 0.0.11, against NetBird's cloud, in a zone made for it:
+
+- A, AAAA and CNAME records are accepted under their full name, and the plan
+  right after is empty.
+- An instance name is kept as a CNAME to its peer's name in the peer domain,
+  an alias as a CNAME to the instance, a routed device as an A record with
+  its address.
+
+Not tried: that a client in a distribution group resolves the names.
+
 ## Limits
 
-- Tested with a mocked provider only; nothing here has been applied against
-  NetBird yet.
 - The zone has `prevent_destroy`: replacing it would take every record
-  along.
+  along. So `tofu destroy` stops before it destroys anything. To remove a
+  zone on purpose: `tofu state rm` the zone, destroy the rest, then delete
+  the zone in NetBird.
 - `bin/dns audit` does not compare internal zones; there is no listing of a
   NetBird zone yet.

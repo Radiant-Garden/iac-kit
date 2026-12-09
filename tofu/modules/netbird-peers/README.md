@@ -21,7 +21,7 @@ any DNS driver that writes NetBird addresses. One lookup serves all.
 
 | Output | |
 |---|---|
-| `peers` | by the name asked for: `{ id, dns_label, ip }`. `dns_label` is the peer's name in the peer domain, `ip` its NetBird address. Only names that have a peer |
+| `peers` | by the name asked for: `{ id, dns_label, ip }`. `dns_label` is the peer's full name in the peer domain (`<peer>.<peer domain>`), `ip` its NetBird address without a prefix length. Only names that have a peer |
 | `missing` | the names no peer has yet, sorted |
 
 - **Nothing is derived from the name asked for.** NetBird adds a suffix to a
