@@ -10,7 +10,7 @@ and takes their content in `contents`, so a root feeds one from the other:
 
 ```hcl
 module "sops" {
-  source   = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/secrets-sops?ref=v0.5.0"
+  source   = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/secrets-sops?ref=v0.6.0"
   config   = yamldecode(file("${path.module}/.sops.yaml"))
   paths    = var.paths   # every file, relative to .sops.yaml, e.g. from `git ls-files`
   marked   = var.marked  # files that contain a SOPS mac, whatever their name
