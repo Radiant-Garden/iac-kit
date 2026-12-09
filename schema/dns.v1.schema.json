@@ -46,7 +46,7 @@
     },
     "record_name": {
       "description": "A name relative to the zone; @ is the zone itself.",
-      "pattern": "^(@|(\\*\\.)?[a-z0-9_]([a-z0-9_-]*[a-z0-9])?(\\.[a-z0-9_]([a-z0-9_-]*[a-z0-9])?)*)$"
+      "pattern": "^(@|\\*|(\\*\\.)?[a-z0-9_]([a-z0-9_-]*[a-z0-9])?(\\.[a-z0-9_]([a-z0-9_-]*[a-z0-9])?)*)$"
     },
     "address": {
       "type": "object",

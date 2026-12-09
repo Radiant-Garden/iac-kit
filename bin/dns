@@ -10,6 +10,9 @@
 #   dns [-c catalog.yml] [-f dns/records.yml] [--addresses file.json] [--json] <command> [argument...]
 #
 # Commands:
+#   init <listing...>   print a first records file from listings of the zones:
+#                       every record as its zone holds it, so audit reports no
+#                       difference; needs only the catalog, no records file
 #   check               validate; prints a summary or every broken rule
 #   zones               the zones, public and internal
 #   list [zone]         every record: zone, name, type, value, where it is stated
@@ -18,7 +21,8 @@
 #                       dns module's README; bin/dns-listing-hetzner makes one)
 #   lint                what the rules allow and is still likely a mistake: a
 #                       weak SPF, mail without DMARC, a private address in a
-#                       public zone, a name pointed at that has no record
+#                       public zone, a name pointed at that has no record;
+#                       and hints, such as web names without a CAA record
 #   probe [--connect]   ask the network whether what the file points at
 #                       outside itself is still there (needs dig); --connect
 #                       also connects to it: a certificate that is not the
@@ -72,8 +76,108 @@ for tool in tofu jq column; do
 done
 absolute() { echo "$(cd "$(dirname "$1")" && pwd -P)/$(basename "$1")"; }
 [[ -f $catalog ]] || { echo "dns: $catalog not found (use -c)" >&2; exit 2; }
-[[ -f $file ]] || { echo "dns: $file not found (use -f)" >&2; exit 2; }
 catalog=$(absolute "$catalog")
+
+# ── init: a first records file from listings ────────────────────────────────
+# Needs no records file, only the catalog: what the catalog derives is left
+# out of the file it writes.
+if [[ $cmd == init ]]; then
+  (($#)) || { echo "dns init: needs at least one listing (bin/dns-listing-hetzner makes one)" >&2; exit 2; }
+  for l in "$@"; do
+    [[ -f $l ]] || { echo "dns init: $l not found" >&2; exit 2; }
+    jq -e 'type == "object" and all(to_entries[]; (.key == "public" or .key == "internal") and (.value | type == "object") and all(.value[]; type == "array"))' "$l" >/dev/null 2>&1 ||
+      { echo "dns init: $l is not a listing: {\"public\": {\"<zone>\": [{\"name\", \"type\", \"ttl\", \"values\"}]}}" >&2; exit 2; }
+  done
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+  ln -s "$kit/tofu/modules" "$work/modules"
+  cat >"$work/main.tf" <<'TF'
+variable "catalog_file" { type = string }
+module "catalog" {
+  source  = "./modules/catalog"
+  catalog = yamldecode(file(var.catalog_file))
+}
+output "catalog" {
+  value = { site = module.catalog.site, acme_names = module.catalog.acme_names }
+}
+TF
+  jq -n --arg c "$catalog" '{catalog_file: $c}' >"$work/terraform.tfvars.json"
+  export TF_IN_AUTOMATION=1 TF_DATA_DIR="$work/.terraform"
+  if ! tofu -chdir="$work" init -input=false -backend=false -no-color >"$work/init.log" 2>&1 ||
+    ! tofu -chdir="$work" plan -input=false -no-color -lock=false -out="$work/plan" >"$work/plan.log" 2>&1; then
+    echo "dns init: the catalog cannot be evaluated (bin/catalog -f $catalog check says why)" >&2
+    exit 2
+  fi
+  derived=$(tofu -chdir="$work" show -json "$work/plan" | jq '.planned_values.outputs.catalog.value')
+  jq -s 'reduce .[] as $l ({}; . * $l)' "$@" | jq -r --argjson catalog "$derived" '
+    def host: sub("(?<x>[^ .])\\.$"; "\(.x)");
+    # A string the way a person would write it in YAML: bare where that is
+    # safe (a name, an IPv4 address), quoted everywhere else.
+    def y: if (test("^[A-Za-z_][A-Za-z0-9_.-]*$") and (ascii_downcase | IN("true", "false", "yes", "no", "on", "off", "null", "y", "n") | not))
+              or test("^[0-9]{1,3}(\\.[0-9]{1,3}){3}$") then . else tojson end;
+    def one_or_many: if length == 1 then .[0] | y else "[" + (map(y) | join(", ")) + "]" end;
+    ($catalog.site.domains.services) as $services
+    | ($catalog.site.acme.challenge_zone // null) as $challenge_zone
+    | ([$catalog.acme_names[] | "_acme-challenge.\(.name)"]) as $challenge_names
+    | ([$catalog.acme_names[] | .label]) as $labels
+    | (.public // {}) as $zones
+    | def kept($zone):
+        map(select(
+          # the zone itself owns these
+          ((.name == "@" and (.type == "NS" or .type == "SOA")) | not)
+          # an ACME client writes and removes these
+          and ((.type == "TXT" and ((.name | test("^_acme-challenge(\\.|$)")) or ($zone == $challenge_zone and (.name as $n | $labels | index($n))))) | not)
+          # the catalog derives these
+          and (($zone == $services and .type == "CNAME" and (.name as $n | $challenge_names | index($n))) | not)));
+      def no_mail: (map(select(.name == "@" and .type == "MX")) | length == 1 and .[0].values == ["0 ."] and .[0].ttl == null)
+        and (map(select(.name == "@" and .type == "TXT")) | length == 1 and .[0].values == ["v=spf1 -all"] and .[0].ttl == null)
+        and (map(select(.name == "_dmarc" and .type == "TXT")) | length == 1 and .[0].values == ["v=DMARC1; p=reject;"] and .[0].ttl == null);
+      # The lines of one record set. txt, mx and caa are always lists, one
+      # value a line: a second value is then one more line.
+      def field: .type as $t
+        | if $t == "A" then "a: \(.values | one_or_many)   # address"
+          elif $t == "AAAA" then "aaaa: \(.values | one_or_many)   # address"
+          elif $t == "CNAME" then "cname: \(.values[0] | host | y)"
+          elif $t == "TXT" then "txt:", (.values[] | "  - \(tojson)")
+          elif $t == "MX" then "mx:", (.values[] | "  - \(if . == "0 ." then . else host end | tojson)")
+          elif $t == "CAA" then "caa:", (.values[] | "  - \(tojson)")
+          else empty end;
+      # An address that several names share is one fact: worth one name.
+      ([$zones | to_entries[] | .key as $zone | .value[] | select(.type == "A" or .type == "AAAA") | {zone: $zone, name, value: .values[]}]
+        | group_by(.value) | map(select(length > 1) | "#     \(.[0].value) on " + (map(if .name == "@" then .zone else "\(.name).\(.zone)" end) | unique | join(", ")))) as $shared
+    | "# A first records file, written by bin/dns init from listings of the zones.",
+      "# Every record stands here as its zone holds it, so bin/dns audit reports no",
+      "# difference against the same listings. Left out: NS and SOA of each zone,",
+      "# what an ACME client writes, and the names the catalog derives.",
+      "#",
+      "# To do by hand, each as a change of its own:",
+      "#   - An address of a server OpenTofu creates: declare it under `addresses`",
+      "#     as tofu and point at it with `to:` (the lines marked \"address\").",
+      (if ($shared | length) > 0 then "#     Addresses that several names share, each worth one named address:", $shared[] else empty end),
+      "#   - A `note:` where you know why a record exists; `protect: true` on the",
+      "#     few records whose loss stops mail or a website.",
+      "#   - bin/dns lint and bin/dns probe --connect say what is likely a mistake.",
+      "schema: 1",
+      "",
+      "public:",
+      ($zones | keys[] as $zone | ($zones[$zone] | kept($zone)) as $sets
+        | ($sets | no_mail) as $no_mail
+        | (if $no_mail then $sets | map(select((.name == "@" and (.type == "MX" or .type == "TXT")) or (.name == "_dmarc" and .type == "TXT") | not)) else $sets end) as $sets
+        | if ($sets | length) == 0 and ($no_mail | not) then "  \($zone | y): {}"
+          else
+            "  \($zone | y):",
+            (if $no_mail then "    mail: none" else empty end),
+            (if ($sets | length) > 0 then "    records:" else empty end),
+            ($sets | group_by(.name)[] |
+              "      \(.[0].name | y):",
+              (.[] | field | "        \(.)"),
+              (map(select(.type | IN("A", "AAAA", "CNAME", "TXT", "MX", "CAA") | not)) | if length > 0 then "        other: { " + (map("\(.type): [\(.values | map(tojson) | join(", "))]") | join(", ")) + " }" else empty end),
+              (map(select(.ttl != null) | "\(.type | ascii_downcase): \(.ttl)") | if length > 0 then "        ttl: { \(join(", ")) }" else empty end))
+          end)'
+  exit 0
+fi
+
+[[ -f $file ]] || { echo "dns: $file not found (use -f)" >&2; exit 2; }
 file=$(absolute "$file")
 if [[ -n $addresses ]]; then
   [[ -f $addresses ]] || { echo "dns: $addresses not found" >&2; exit 2; }
@@ -297,10 +401,17 @@ case $cmd in
           # verification record, a name about to move).
           (select(.ttl != null and .ttl < 300 and (.type == "MX" or (.type == "TXT" and .values != null and any(.values[]; ascii_downcase | test("^v=(spf1|dmarc1)")))))
             | "a TTL of \(.ttl) seconds on a mail record")
-        ) as $w | {zone: $z, name: $r.name, type: $r.type, warning: $w} ]' <<<"$model")
+        ) as $w | {level: "warning", zone: $z, name: $r.name, type: $r.type, warning: $w} ]
+      # A hint is weaker than a warning: something to look at once, with no
+      # right answer the file could show.
+      + [ $zones["public"][] | . as $zone
+          | select([$all[] | select(.horizon == "public" and .zone == $zone and (.type | IN("A", "AAAA", "CNAME")) and (.name == "@" or .name == "www" or (.name | startswith("www."))))] | length > 0)
+          | select([$all[] | select(.horizon == "public" and .zone == $zone and .name == "@" and .type == "CAA")] | length == 0)
+          | {level: "hint", zone: "public/\($zone)", name: "@", type: "CAA",
+             warning: "the zone has web names and no CAA record: any certificate authority may issue for it. State the ones in use, e.g. caa: [0 issue \"<their domain>\"]"} ]' <<<"$model")
     if $json; then jq . <<<"$result"; else
-      jq -r '.[] | "\(.zone)\t\(.name)\t\(.type)\t\(.warning)"' <<<"$result" | table $'ZONE\tNAME\tTYPE\tWARNING'
-      jq -r '"lint: \(length) warnings"' <<<"$result"
+      jq -r '.[] | "\(.zone)\t\(.name)\t\(.type)\t\(.level)\t\(.warning)"' <<<"$result" | table $'ZONE\tNAME\tTYPE\tLEVEL\tWHAT'
+      jq -r '"lint: \([.[] | select(.level == "warning")] | length) warnings" + (([.[] | select(.level == "hint")] | length) as $h | if $h > 0 then ", \($h) hints" else "" end)' <<<"$result"
     fi
     ;;
 

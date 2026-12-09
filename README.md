@@ -27,6 +27,7 @@ tofu/modules/secrets-sops/      reads SOPS files without decrypting them: the in
 examples/catalog/               an example catalog, its expected output, invalid catalogs
 examples/dns/                   an example records file, its expected list, invalid files, a listing
 examples/dns-hetzner/           an example root: three zones at Hetzner written from the list
+examples/ci/                    a scheduled audit of the zones, to copy
 examples/secrets/               an example register with SOPS files, invalid registers
 ci/                             checks run by CI (and locally)
 docs/design.md                  what the kit is for, how it works, the rules it is built by
@@ -130,6 +131,7 @@ it with what the zones really hold, so a record somebody made by hand does
 not stay unseen:
 
 ```sh
+bin/dns init listing.json > dns/records.yml   # a first file, from what the zones hold
 bin/dns check                              # every broken rule, or a summary
 bin/dns list example.org                   # every record of a zone, and where it is stated
 bin/dns show wiki                          # everything about one name
@@ -140,7 +142,9 @@ bin/dns probe                              # is what the file points at outside 
 ```
 
 The file format, the rules and the listing format are in
-[`tofu/modules/dns/README.md`](tofu/modules/dns/README.md). A repository
+[`tofu/modules/dns/README.md`](tofu/modules/dns/README.md);
+[`docs/adopting-dns.md`](docs/adopting-dns.md) is the path for a repository
+whose zones grew by hand. A repository
 that manages its DNS elsewhere has no records file and leaves this out.
 
 Writing the records is a driver's job, one per place they are kept.

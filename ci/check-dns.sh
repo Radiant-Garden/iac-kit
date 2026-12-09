@@ -180,6 +180,32 @@ echo '["not a listing"]' >"$tmp/listing.json"
 audit "audit: a file that is no listing is wrong use" 2 "is not a listing" audit "$tmp/listing.json"
 audit "audit: --json lists every record with its state" 0 '"state": "ok"' --json audit "$listing"
 
+# ── Init ────────────────────────────────────────────────────────────────────
+# A first records file from the listing: it has to pass the rules and the
+# schema, and audit must find no difference against the listing it came from.
+if "$dns" -c "$catalog" init "$listing" >"$tmp/init.yml" 2>"$tmp/stderr"; then
+  if out=$("$dns" -c "$catalog" -f "$tmp/init.yml" check 2>&1); then echo "ok   init: the file it writes passes every rule"; else fail "init: its file breaks a rule: $out"; fi
+  schema_ok "$tmp/init.yml" && echo "ok   init: and the schema" || fail "init: its file does not pass the schema"
+  out=$("$dns" -c "$catalog" -f "$tmp/init.yml" audit "$listing" 2>&1) && status=0 || status=$?
+  if [[ $status -eq 0 ]] && grep -qF "audit: 27 records match, 0 differences" <<<"$out"; then
+    echo "ok   init: audit finds no difference against the listing it came from"
+  else
+    fail "init: audit after init: status $status: $out"
+  fi
+  for want in 'mail: none' 'svc.example.org: {}' '"@":' 'ttl: { txt: 3600 }' 'other: { SRV: ["10 5 5060 sip.example.net."] }' '  - "0 example-org.mail.example.net"' 'cname: autodiscover.example.net' 'a: 203.0.113.10   # address' '203.0.113.5 on example.org, www.example.org'; do
+    grep -qF -- "$want" "$tmp/init.yml" && echo "ok   init: $want" || fail "init does not write $want: $(cat "$tmp/init.yml")"
+  done
+  for not in '_acme-challenge' 'wiki-svc-example-org' 'ns1.example.net' 'hostmaster'; do
+    grep -qF -- "$not" "$tmp/init.yml" && fail "init writes $not, which is not the file's to state" || echo "ok   init: leaves out $not"
+  done
+else
+  fail "init: $(cat "$tmp/stderr")"
+fi
+out=$("$dns" -c "$catalog" init 2>&1) && status=0 || status=$?
+[[ $status -eq 2 ]] && echo "ok   init: no listing is wrong use" || fail "init without a listing: status $status: $out"
+out=$("$dns" -c "$catalog" -f "$examples/nope.yml" init "$listing" 2>&1 >/dev/null) && status=0 || status=$?
+[[ $status -eq 0 ]] && echo "ok   init: needs no records file" || fail "init with no records file: status $status: $out"
+
 # ── Lint ────────────────────────────────────────────────────────────────────
 weak() { "$dns" -c "$catalog" -f "$examples/lint/records.yml" "$@"; }
 if out=$(run lint 2>&1) && grep -qF "lint: 0 warnings" <<<"$out"; then
@@ -199,10 +225,12 @@ for want in \
   "points at mail.example.com, which has no address of its own" \
   "a private address in a public zone: 100.64.0.5" \
   "a TTL of 60 seconds on a mail record" \
-  "lint: 9 warnings"; do
+  "the zone has web names and no CAA record: any certificate authority may issue for it" \
+  "lint: 9 warnings, 1 hints"; do
   grep -qF -- "$want" <<<"$out" && echo "ok   lint: $want" || fail "lint does not say \"$want\": $out"
 done
-[[ $(weak --json lint | jq 'length') -eq 9 ]] && echo "ok   lint: --json lists the warnings" || fail "lint --json"
+[[ $(weak --json lint | jq -c '[length, ([.[] | select(.level == "hint")] | length)]') == "[10,1]" ]] && echo "ok   lint: --json lists warnings and hints with their level" || fail "lint --json"
+grep -qE "example.com +@ +CAA" <<<"$out" && fail "lint asks for CAA in a zone without web names: $out" || echo "ok   lint: no CAA hint for a zone without web names"
 grep -qE "old +A " <<<"$out" && fail "lint warns about a short TTL that is no mail record: $out" || echo "ok   lint: a short TTL elsewhere is left to whoever chose it"
 
 # ── Probe ───────────────────────────────────────────────────────────────────

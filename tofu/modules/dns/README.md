@@ -13,7 +13,7 @@ record a second time.
 
 ```hcl
 module "dns" {
-  source  = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/dns?ref=v0.3.0"
+  source  = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/dns?ref=v0.4.0"
   records = yamldecode(file("${path.module}/dns/records.yml"))
   catalog = module.catalog
 
@@ -35,7 +35,10 @@ A full input and its output: [`examples/dns/records.yml`](../../../examples/dns/
 and [`expected.json`](../../../examples/dns/expected.json).
 
 DNS is a job a repository hands to the kit or not. One that manages its DNS
-elsewhere has no records file and does not call this module.
+elsewhere has no records file and does not call this module. For one whose
+zones grew by hand, [Taking a repository's DNS into code](../../../docs/adopting-dns.md)
+is the path, step by step; `bin/dns init` writes the first records file from
+what the zones hold.
 
 ## The records file
 
@@ -187,31 +190,12 @@ know; nothing removes it, so look at it once.
 ### Keeping watch
 
 A plan cannot see a record somebody makes by hand, so `audit` is the guard,
-and it only guards when it runs. Run it on a schedule, with a token that can
-only read:
-
-```yaml
-# .github/workflows/dns-audit.yml in the repository that owns the zones
-on:
-  schedule: [{ cron: "17 5 * * *" }]
-jobs:
-  audit:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: opentofu/setup-opentofu@v2
-      - run: git clone --depth 1 --branch v0.3.0 https://github.com/Radiant-Garden/iac-kit.git kit
-      - run: |
-          kit/bin/dns-listing-hetzner --token-env MAIN example.org --token-env ACME acme.example.com > listing.json
-          kit/bin/dns audit listing.json
-        env:
-          MAIN: ${{ secrets.HCLOUD_TOKEN_READ }}
-          ACME: ${{ secrets.HCLOUD_ACME_TOKEN_READ }}
-```
-
-Hetzner gives out read-only tokens per project. Without `--addresses` the
-audit needs no state: records whose value OpenTofu supplies are then compared
-by name and type.
+and it only guards when it runs. [`examples/ci/dns-audit.yml`](../../../examples/ci/dns-audit.yml)
+is a scheduled job to copy: it lists the zones with tokens that can only
+read, fails on a difference, and prints what `lint` and `probe` say. Hetzner
+gives out read-only tokens per project. Without `--addresses` the audit needs
+no state: records whose value OpenTofu supplies are then compared by name and
+type.
 
 ## What the rules do not catch
 
@@ -227,6 +211,11 @@ mistake. It never fails; a person decides.
 - a private address in a public zone;
 - a TTL under 300 seconds on a mail record (MX, SPF, DMARC). Elsewhere a
   short TTL is a choice somebody made, and `lint` leaves it alone.
+
+And one hint, weaker than a warning because the file cannot show the right
+answer: a zone with web names (the zone itself, `www`) and no CAA record.
+Without one, any certificate authority may issue for the domain; with one,
+it has to name every authority in use.
 
 `bin/dns probe` asks the network about what the file points at outside
 itself: every CNAME target, MX host and DMARC report domain that lies in none

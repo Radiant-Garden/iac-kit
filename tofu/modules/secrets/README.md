@@ -16,14 +16,14 @@ wires both modules in a throwaway root and answers lookups.
 
 ```hcl
 module "sops" {
-  source   = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/secrets-sops?ref=v0.3.0"
+  source   = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/secrets-sops?ref=v0.4.0"
   config   = yamldecode(file("${path.module}/.sops.yaml"))
   paths    = var.paths # every file, e.g. from `git ls-files`
   contents = { for p in module.sops.candidates : p => try(file("${path.module}/${p}"), null) }
 }
 
 module "secrets" {
-  source    = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/secrets?ref=v0.3.0"
+  source    = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/secrets?ref=v0.4.0"
   register  = yamldecode(file("${path.module}/secrets/register.yml"))
   inventory = module.sops.inventory
 }

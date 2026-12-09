@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 module outputs may change in any minor release; such changes are listed under
 **Breaking**.
 
-## [Unreleased]
+## [0.4.0] - 2026-12-09
 
 ### Added
 
@@ -25,6 +25,14 @@ module outputs may change in any minor release; such changes are listed under
   zone a call writes already stays with that call.
 - `bin/dns-listing-hetzner --token-env`: zones of several projects in one
   call, each with its own token.
+- `bin/dns init`: a first records file from listings of the zones, every
+  record as its zone holds it, so that `audit` reports no difference.
+- `docs/adopting-dns.md`: the path from zones that grew by hand to zones in
+  code, step by step, with what each step trips over.
+- `examples/ci/dns-audit.yml`: a scheduled audit to copy.
+- `bin/dns lint` has hints next to warnings; the first: web names without a
+  CAA record.
+- Records file: `*` alone is a name (a wildcard for the whole zone).
 - `dns-hetzner`: `labels` for every record set of a call; a record's `note`
   is written as its comment; `protect: true` switches change protection on.
   A protected record is changed by dropping `protect` in the same edit and
