@@ -49,4 +49,9 @@ resource "hcloud_zone_rrset" "this" {
   ttl  = each.value.ttl
 
   records = [for v in local.written[each.key] : { value = v }]
+
+  # Stated, so that a plan shows it as known. Left to the provider it reads
+  # "known after apply" on every record set that changes, next to the change
+  # that matters.
+  change_protection = false
 }

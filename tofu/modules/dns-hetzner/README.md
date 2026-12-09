@@ -37,6 +37,8 @@ A full root with three zones in two projects:
 | a TTL | the TTL; none where the zone's default applies |
 
 NS and SOA of the zone itself are never in the list and never written.
+Change protection is off on every record set this call writes; one switched
+on by hand is switched off again by the next apply, and the plan says so.
 
 ## Inputs and outputs
 
@@ -47,7 +49,7 @@ NS and SOA of the zone itself are never in the list and never written.
 
 | Output | Key | Value |
 |---|---|---|
-| `records` | `<name>/<TYPE>` | the id of the record set at Hetzner |
+| `records` | `<name>/<TYPE>` | the id of the record set at Hetzner, as the provider reports it. Its form is not the same after an import as after a create; use `import_ids` for a stable one |
 | `import_ids` | `<name>/<TYPE>` | the id to import that record set with |
 | `zone` | – | the zone |
 
@@ -86,16 +88,30 @@ import {
 Check with `bin/dns audit` before and after: no difference before means the
 file states the zone as it is, and then the plan has nothing to change.
 
+A record set made by hand shows **a change next to its import** when the
+zone holds a value in another form than this module writes it. The known
+case is a TXT value of more than 255 characters split at other places than
+every 255: Hetzner keeps the pieces as they were sent. The change is an
+update in place to the same text in other pieces, and the name answers with
+the same value before and after.
+
+## What has been tried against Hetzner
+
+With provider version 1.70.2, in a zone made for it:
+
+- A TXT value of 400 characters written by this module is kept as written,
+  and the next plan is empty.
+- The `import` block above takes over a record set into this module: one to
+  import, nothing to change, when the zone holds the value as this module
+  writes it.
+- A hand-made TXT value of 400 characters split as 200 and 200 is imported
+  with one update in place, as described above.
+
+Not tried there: a TXT value with `"` or `\` in it. The escaping is checked
+against a mocked provider only.
+
 ## Limits
 
-- Importing a record set with the id `<zone>/<name>/<type>` has been done
-  against Hetzner, with resources of a root. The block above, which imports
-  into this module, passes `tofu validate` but has not been applied yet, and
-  it cannot be planned with a mocked provider (OpenTofu 1.11.5 stops with an
-  internal error there). Whether an imported record set shows no change
-  depends on the zone holding a value exactly as this module writes it: a TXT
-  value split at other places than every 255 characters would show as a
-  change.
 - A record set this call wrote and that is then changed by hand shows up in
   the next plan. One made by hand shows up only in `bin/dns audit`.
 - Public zones only. Internal names are written by the driver of

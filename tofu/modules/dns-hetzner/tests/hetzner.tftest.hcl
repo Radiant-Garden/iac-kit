@@ -48,6 +48,10 @@ run "public_domain" {
     error_message = "TXT values are quoted, one record per value: ${jsonencode(hcloud_zone_rrset.this["@/TXT"].records)}"
   }
   assert {
+    condition     = alltrue([for r in hcloud_zone_rrset.this : r.change_protection == false])
+    error_message = "change protection is stated, so a plan does not show it as unknown"
+  }
+  assert {
     condition     = hcloud_zone_rrset.this["@/TXT"].ttl == 3600 && hcloud_zone_rrset.this["www/A"].ttl == null
     error_message = "a stated TTL is written, and none where the zone's default applies"
   }

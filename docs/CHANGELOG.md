@@ -14,7 +14,9 @@ module outputs may change in any minor release; such changes are listed under
   of the `dns` module, one record set per name and type. CNAME and MX hosts
   get their final dot, TXT values are quoted and split at 255 characters. A
   zone that already holds records is taken over with `moved` and `import`;
-  the output `import_ids` gives the ids.
+  the output `import_ids` gives the ids. Tried against Hetzner in a zone made
+  for it: a long TXT value, the import into the module, and a hand-made value
+  in another form (an update in place to the same text).
 - `examples/dns-hetzner`: a root with three zones in two projects.
 
 ## [0.2.0] - 2026-12-09
