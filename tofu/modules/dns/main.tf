@@ -79,8 +79,9 @@ locals {
 
   domain_regex = "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$"
   # Relative to the zone: @ for the apex, labels that may start with an
-  # underscore (_dmarc, selector1._domainkey), an optional leading wildcard.
-  name_regex = "^(@|(\\*\\.)?[a-z0-9_]([a-z0-9_-]*[a-z0-9])?(\\.[a-z0-9_]([a-z0-9_-]*[a-z0-9])?)*)$"
+  # underscore (_dmarc, selector1._domainkey), an optional leading wildcard,
+  # or the wildcard alone.
+  name_regex = "^(@|\\*|(\\*\\.)?[a-z0-9_]([a-z0-9_-]*[a-z0-9])?(\\.[a-z0-9_]([a-z0-9_-]*[a-z0-9])?)*)$"
 
   rule_bad_names = concat(
     [for z in local.zone_list : z.path if !can(regex(local.domain_regex, z.zone))],
