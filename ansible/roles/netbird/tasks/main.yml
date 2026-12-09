@@ -64,6 +64,7 @@
     name: netbird
     update_cache: "{{ netbird_repository is changed }}"
 
+# The package sets the service up by itself today; this is for one that does not.
 - name: NetBird as a service
   ansible.builtin.command: netbird service install
   args:
@@ -81,19 +82,21 @@
   changed_when: false
   failed_when: false
 
+# "NeedsLogin" is what the client says while it has no identity yet.
 - name: Enrol
-  when: "'Management: Connected' not in netbird_status.stdout"
+  when: "'NeedsLogin' in netbird_status.stdout"
   block:
     - name: A setup key is given
       ansible.builtin.assert:
         that: netbird_setup_key | length > 0
         fail_msg: >-
-          {{ inventory_hostname }} is not connected to NetBird, and
+          {{ inventory_hostname }} is not enrolled in NetBird, and
           netbird_setup_key is empty. Hand the key in from where it is kept.
         quiet: true
 
     # The key goes in through the environment: on the command line every
-    # user of the host could read it.
+    # user of the host could read it. Nothing of this task is logged; what
+    # the client answered is shown by the next one, without the key.
     - name: Connect under the host's name
       ansible.builtin.command:
         argv: >-
@@ -107,4 +110,22 @@
       environment:
         NB_SETUP_KEY: "{{ netbird_setup_key }}"
       no_log: true
-      changed_when: true
+      register: netbird_up
+      failed_when: false
+      changed_when: netbird_up.rc == 0
+
+    - name: The enrolment worked
+      ansible.builtin.assert:
+        that: netbird_up.rc == 0
+        fail_msg: >-
+          {{ inventory_hostname }} could not enrol:
+          {{ (netbird_up.stderr ~ ' ' ~ netbird_up.stdout) | replace(netbird_setup_key, '<the setup key>') | trim }}
+        quiet: true
+
+# Enrolled, and not connected right now: connect, and change nothing else.
+- name: Connect again
+  ansible.builtin.command: netbird up
+  when:
+    - "'NeedsLogin' not in netbird_status.stdout"
+    - "'Management: Connected' not in netbird_status.stdout"
+  changed_when: true

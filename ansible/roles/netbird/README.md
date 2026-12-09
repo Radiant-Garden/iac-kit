@@ -20,7 +20,10 @@ name.
 2. Adds NetBird's package repository with its signing key and installs the
    package. apt checks every package against that key.
 3. Installs and starts the service.
-4. Enrols the peer, if it is not connected yet, under `netbird_hostname`.
+4. Enrols the peer, if it has no identity yet, under `netbird_hostname`. If
+   that fails, the play says what the client answered, without the key.
+5. Connects a peer that is enrolled and not connected, and changes nothing
+   else about it.
 
 **A peer that is enrolled is left alone.** No second enrolment, no change of
 its name or its switches: its id and its address in NetBird stay as they are.
@@ -53,5 +56,9 @@ catalog, with the first apply after the peer has enrolled.
 - Debian and Ubuntu, with systemd.
 - The signing key is taken as the repository serves it unless
   `netbird_apt_key_checksum` pins it.
-- Checked in CI by lint and a syntax check only. What it does on a host shows
-  on a host.
+- CI checks it by lint and a syntax check only.
+- Tried in a Debian 12 container with systemd, client 0.85.0: the repository,
+  the package and the service are set up, a second run changes nothing, and
+  an enrolment with a key that is none is refused by NetBird with its own
+  message. Not tried: an enrolment that succeeds, and a host that is enrolled
+  and disconnected (step 5).
