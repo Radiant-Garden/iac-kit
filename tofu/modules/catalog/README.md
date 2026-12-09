@@ -6,7 +6,7 @@ outputs, so names, keys and URLs are derived in exactly one place.
 
 ```hcl
 module "catalog" {
-  source  = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/catalog?ref=v0.5.0"
+  source  = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/catalog?ref=v0.6.0"
   catalog = yamldecode(file("${path.module}/catalog.yml"))
 }
 

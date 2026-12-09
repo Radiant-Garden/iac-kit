@@ -5,7 +5,7 @@ root can call it.
 
 ```hcl
 module "peers" {
-  source = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/netbird-peers?ref=v0.5.0"
+  source = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/netbird-peers?ref=v0.6.0"
   names = toset(concat(
     keys(module.catalog.instances),
     flatten([for n in values(module.catalog.routed.networks) : n.routers]),

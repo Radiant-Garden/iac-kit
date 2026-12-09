@@ -83,7 +83,8 @@ script, with client 0.76.3: an Ubuntu 24.04 host (the script's entry and key
 replaced, apt reading its sources cleanly afterwards) and an AlmaLinux 10
 host (no change at all). On both the peer's id, its address and the client's
 version were the same afterwards, the service was not restarted, the tunnel
-stayed up, and a second run changed nothing.
+stayed up, and a second run changed nothing. A repository that had a role
+of its own for this now uses this one in its place.
 
 Not tried: an enrolment that succeeds, and a host that is enrolled and
 disconnected (step 5).
