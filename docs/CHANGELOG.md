@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 module outputs may change in any minor release; such changes are listed under
 **Breaking**.
 
-## [Unreleased]
+## [0.2.0] - 2026-12-09
 
 ### Breaking
 
