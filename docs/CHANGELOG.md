@@ -8,6 +8,25 @@ module outputs may change in any minor release; such changes are listed under
 
 ## [Unreleased]
 
+### Added
+
+- `tofu/modules/netbird-peers`: who is enrolled in NetBird, by name. Data
+  sources only.
+- `tofu/modules/netbird`: the catalog's access in NetBird. A group per app
+  with the peers of its instances, a group per role (created empty, its
+  members never touched), general groups looked up or created, a policy per
+  thing, role and protocol, routed networks with routers and resources, and
+  a setup key.
+- `tofu/modules/dns-netbird-zone`: one internal zone as a NetBird zone, from
+  the list of the `dns` module. An instance name points at its peer; what is
+  not enrolled yet is left out with what points at it, and listed.
+- `examples/netbird`: a root with the three wired together.
+
+  The three were tried against NetBird with a catalog made for it: everything
+  is created, the plan right after is empty, and a peer added by hand stays
+  in a role's group and is removed from an app's. Not tried: a routing peer
+  that has enrolled.
+
 ### Changed
 
 - `bin/dns init`: in the header, the names that share an address are listed

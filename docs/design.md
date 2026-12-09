@@ -102,7 +102,7 @@ ahead of use.
 |---|---|
 | catalog schema and the `catalog` module, with roles, general groups and routed resources | container sidecar and the Caddy image |
 | register of credentials, `secrets` and `secrets-sops` modules | native sidecar and the Caddy binary |
-| `netbird` module (groups, a policy per app and protocol, setup key) | a generic playbook for an app |
+| `netbird` module (a group per app and per role, a policy per thing, role and protocol, routed networks, setup key) and the NetBird zone | a generic playbook for an app |
 | Ansible roles `netbird` (from the signed apt repository) and `base` | sign-in registrations, a DNS zone for NetBird names, platform modules |
 | the list of DNS records (`dns` module, `bin/dns`), then the drivers that write it | a vault as a store for the register, next to SOPS |
 

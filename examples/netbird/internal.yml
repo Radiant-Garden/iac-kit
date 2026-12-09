@@ -1,0 +1,12 @@
+# The records file of this example: nothing public, and two internal records
+# next to the names the catalog derives. The catalog has challenge names, so
+# the services domain and the challenge zone are declared.
+schema: 1
+public:
+  svc.example.org: {}
+  acme.example.com: { mail: none }
+internal:
+  svc.example.org:
+    records:
+      scanner: { a: 192.0.2.61 }
+      docs: { cname: wiki }
