@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 module outputs may change in any minor release; such changes are listed under
 **Breaking**.
 
+## [Unreleased]
+
+### Added
+
+- `tofu/modules/dns-hetzner`: writes one public zone at Hetzner from the list
+  of the `dns` module, one record set per name and type. CNAME and MX hosts
+  get their final dot, TXT values are quoted and split at 255 characters. A
+  zone that already holds records is taken over with `moved` and `import`;
+  the output `import_ids` gives the ids.
+- `examples/dns-hetzner`: a root with three zones in two projects.
+
 ## [0.2.0] - 2026-12-09
 
 ### Breaking
@@ -40,7 +51,9 @@ module outputs may change in any minor release; such changes are listed under
   (`groups: { staff: directory }`, or `local`). `user` is a role name of your
   choice. The app then has a user group of its own, `<app>-user`, next to the
   groups it named before; a root that builds policies itself has to read
-  `apps[*].access` or `policies` in their new form.
+  `apps[*].access` or `policies` in their new form. A root that passes the
+  module's outputs on (`output "catalog"`) sees those outputs change in its
+  plan; its resources need not.
 
 ### Added
 
