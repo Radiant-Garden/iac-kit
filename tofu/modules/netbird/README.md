@@ -5,7 +5,7 @@ that reach what cannot run a client itself.
 
 ```hcl
 module "netbird" {
-  source  = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/netbird?ref=<tag>"
+  source  = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/netbird?ref=v0.5.0"
   catalog = module.catalog
   peers   = module.peers.peers          # from netbird-peers
 }
@@ -74,6 +74,12 @@ With provider 0.0.11, against NetBird's cloud, with a catalog made for it:
 - A peer somebody adds to a role's group stays; one added to an app's group
   is removed by the next apply.
 - A setup key is created and read back from the output.
+
+And in use: a repository that built its groups and policies itself took this
+module over. Its app groups moved without a change, a group per role was
+added, and each policy was updated in place to its new name and one more
+source; the plan after the apply was empty, and access was the same before
+and after, for a device in the general group and for one outside it.
 
 Not tried: a routing peer that has enrolled (it would switch routing on for a
 real machine), and whether traffic then reaches a routed device.

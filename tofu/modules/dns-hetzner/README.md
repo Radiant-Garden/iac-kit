@@ -5,7 +5,7 @@ module: one record set per name and type, and nothing of its own.
 
 ```hcl
 module "dns_public" {
-  source = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/dns-hetzner?ref=v0.4.0"
+  source = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/dns-hetzner?ref=v0.5.0"
   zone   = "example.org"
   dns    = module.dns
 }

@@ -6,7 +6,7 @@ of its own.
 
 ```hcl
 module "dns_internal" {
-  source = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/dns-netbird-zone?ref=<tag>"
+  source = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/dns-netbird-zone?ref=v0.5.0"
   zone   = module.catalog.site.domains.services
   dns    = module.dns
   peers  = module.peers.peers          # from netbird-peers
@@ -57,7 +57,9 @@ With provider 0.0.11, against NetBird's cloud, in a zone made for it:
   an alias as a CNAME to the instance, a routed device as an A record with
   its address.
 
-Not tried: that a client in a distribution group resolves the names.
+And in use: a zone and its records were moved into this module without a
+change, and the names resolve on a client in the distribution group as
+before.
 
 ## Limits
 
