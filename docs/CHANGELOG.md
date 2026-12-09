@@ -25,6 +25,9 @@ module outputs may change in any minor release; such changes are listed under
   call, each with its own token.
 - `dns-hetzner`: `labels` for every record set of a call; a record's `note`
   is written as its comment; `protect: true` switches change protection on.
+  A protected record is changed by dropping `protect` in the same edit and
+  removed in two applies; the README says why, and what a takeover does to
+  labels, comments and protection that were set by hand.
 
 ### Changed
 

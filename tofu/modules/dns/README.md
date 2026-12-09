@@ -103,7 +103,10 @@ internal:                              # zones only clients inside can resolve
 - **`protect: true`** on a public record asks for the name's records to be
   guarded against change and removal where they are kept, as far as that
   place can. It is meant for the few records whose loss stops mail or a
-  website.
+  website. A guarded record is changed by dropping `protect` in the same
+  edit, and removed in two steps: drop `protect`, apply, then remove it. What
+  exactly happens otherwise is the driver's to say; see
+  [`dns-hetzner`](../dns-hetzner/README.md#protected-records).
 - **What an ACME client writes is not stated.** TXT records at
   `_acme-challenge` names, and at the catalog's challenge targets in the
   challenge zone, come and go while a client proves a name. In the file a
