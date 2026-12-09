@@ -21,7 +21,7 @@ A full root: [`examples/netbird/main.tf`](../../../examples/netbird/main.tf).
 | a role of a thing | a group `<thing>-<role>`, empty |
 | a general group | looked up by name; created, empty, when named in `create_groups` |
 | a policy (thing, role, protocol) | a policy with one rule: from the role's group and the general groups the role names, to the thing, for the role's ports, one direction |
-| a network under `routed` | a network, and a router for each of its routing peers that has enrolled |
+| a network under `routed` | a network, and a router for each of its routing peers that has enrolled. With several, NetBird routes through one and switches to another when it fails |
 | a routed resource | a network resource (a device as `<address>/32`, a network as its range) in a group `res-<name>` of its own |
 
 ## Who decides what is in a group
@@ -81,8 +81,18 @@ added, and each policy was updated in place to its new name and one more
 source; the plan after the apply was empty, and access was the same before
 and after, for a device in the general group and for one outside it.
 
-Not tried: a routing peer that has enrolled (it would switch routing on for a
-real machine), and whether traffic then reaches a routed device.
+A routed network is in use too, with a routing peer that has enrolled: the
+network, its router, a range and its policy were created, and the plan after
+was empty. From a peer in a group the role names, hosts in the range are
+reached on every protocol; a machine in no such group has no path to the
+range.
+
+Two routing peers on one network were tried as well. NetBird uses one of them
+and keeps the other ready: when the first stopped, a client was on the second
+within ten seconds, and connections through the network went on. When the
+first came back, the client stayed where it was; it does not switch back by
+itself. Adding and removing the second router each planned as that one
+change.
 
 ## Limits
 
