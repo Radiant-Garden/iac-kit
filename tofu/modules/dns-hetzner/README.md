@@ -5,7 +5,7 @@ module: one record set per name and type, and nothing of its own.
 
 ```hcl
 module "dns_public" {
-  source = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/dns-hetzner?ref=<tag>"
+  source = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/dns-hetzner?ref=v0.3.0"
   zone   = "example.org"
   dns    = module.dns
 }
@@ -106,6 +106,10 @@ With provider version 1.70.2, in a zone made for it:
   writes it.
 - A hand-made TXT value of 400 characters split as 200 and 200 is imported
   with one update in place, as described above.
+
+And in use: the three public zones of a repository were taken over with this
+module, 32 record sets moved and 6 imported, with nothing to add, change or
+destroy, and `bin/dns audit` without a difference before and after.
 
 Not tried there: a TXT value with `"` or `\` in it. The escaping is checked
 against a mocked provider only.
