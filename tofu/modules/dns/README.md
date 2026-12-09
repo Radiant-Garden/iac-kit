@@ -13,7 +13,7 @@ record a second time.
 
 ```hcl
 module "dns" {
-  source  = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/dns?ref=v0.4.0"
+  source  = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/dns?ref=v0.5.0"
   records = yamldecode(file("${path.module}/dns/records.yml"))
   catalog = module.catalog
 
