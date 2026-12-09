@@ -11,8 +11,10 @@ module outputs may change in any minor release; such changes are listed under
 ### Changed
 
 - The READMEs of `netbird` and `dns-netbird-zone` say what has been proven
-  since 0.5.0: a routed network with a routing peer that has enrolled, and
-  traffic through it. No code changed.
+  since 0.5.0: a routed network with a routing peer that has enrolled and
+  traffic through it; two routing peers on one network, with one taking over
+  when the other stops; a routed device reached under its name in the
+  internal zone. No code changed.
 
 ## [0.5.0] - 2026-12-09
 
