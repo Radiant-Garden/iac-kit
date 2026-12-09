@@ -15,12 +15,14 @@ module outputs may change in any minor release; such changes are listed under
 - `bin/dns lint`: warnings about what the rules allow and is still likely a
   mistake (a weak SPF, mail without DMARC, DMARC reports to a domain outside
   the file, a name pointed at that has no record, a private address in a
-  public zone, a short TTL). Never a failure.
+  public zone, a short TTL on a mail record). Never a failure.
 - `bin/dns probe`: asks the network whether what the file points at outside
-  itself is still there; `--tls` also asks for a certificate that is not the
-  name's own.
+  itself is still there. `--connect` also connects to what public names
+  point at: a certificate that is not the name's is a finding, no answer on
+  443 and 80 a hint.
 - `bin/dns takeover`: the `moved` blocks and the `import` block for taking
-  zones over with `dns-hetzner`, from the state and listings of the zones.
+  zones over with `dns-hetzner`, from the state and listings of the zones. A
+  zone a call writes already stays with that call.
 - `bin/dns-listing-hetzner --token-env`: zones of several projects in one
   call, each with its own token.
 - `dns-hetzner`: `labels` for every record set of a call; a record's `note`
