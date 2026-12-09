@@ -397,7 +397,7 @@
       "ttl": null,
       "type": "SRV",
       "values": [
-        "10 5 5060 sip.example.net"
+        "10 5 5060 sip.example.net."
       ],
       "zone": "example.org"
     },

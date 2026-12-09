@@ -21,6 +21,27 @@ module outputs may change in any minor release; such changes are listed under
   `<thing>-<role> to <destination> (<protocol>)`. `service_names` entries
   have a `resource` key, and `type` is no longer always `CNAME`.
 
+  Moving a catalog from 0.1.0: for every app, replace
+
+  ```yaml
+  ports: [tcp/443]
+  access: [staff]
+  ```
+
+  by
+
+  ```yaml
+  access:
+    user: { ports: [tcp/443], groups: [staff] }
+  ```
+
+  and declare every group named this way, or in
+  `site.dns.distribution_groups`, once at the top level
+  (`groups: { staff: directory }`, or `local`). `user` is a role name of your
+  choice. The app then has a user group of its own, `<app>-user`, next to the
+  groups it named before; a root that builds policies itself has to read
+  `apps[*].access` or `policies` in their new form.
+
 ### Added
 
 - Catalog: `groups` declares the general groups, each as `directory` or
@@ -41,6 +62,12 @@ module outputs may change in any minor release; such changes are listed under
   only in code, only in a zone, or differs.
 - `bin/dns-listing-hetzner`: a listing of public zones at Hetzner for
   `bin/dns audit`. Read-only; the token is never a process argument.
+- From the first use against real zones: the host of an `mx` is a full name
+  and is kept like a CNAME target, without the final dot; values under
+  `other` are compared as written. TXT records an ACME client writes are
+  refused in the file and left alone by `audit`. An `aaaa` that ends in `::`
+  (a network, not a host) is refused. The listing script says what the usual
+  cause of "zone not found" is.
 - `bin/catalog`: `routed` and `groups`; `app`, `apps`, `name` and `access`
   show roles.
 

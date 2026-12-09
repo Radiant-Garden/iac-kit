@@ -1,0 +1,10 @@
+# expect-output: records
+# expect-error: an mx is <priority> <host> with the host as a full name, or 0 . for a domain without mail: public.example.org.records.@.mx: 10 mail
+# schema: valid
+schema: 1
+public:
+  example.org:
+    records:
+      "@": { mx: 10 mail }
+  svc.example.org: {}
+  acme.example.com: { mail: none }

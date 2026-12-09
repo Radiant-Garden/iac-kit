@@ -33,7 +33,7 @@ public:
       autodiscover: { cname: autodiscover.example.net }
       _dmarc: { txt: "v=DMARC1; p=quarantine; rua=mailto:dmarc@example.org" }
       selector1._domainkey: { cname: selector1-example-org._domainkey.example.net }
-      _sip._tcp: { other: { SRV: ["10 5 5060 sip.example.net"] } }
+      _sip._tcp: { other: { SRV: ["10 5 5060 sip.example.net."] } }   # as a zone file has it
   svc.example.org: {}                  # the services domain: holds the challenge names
   acme.example.com:
     mail: none                         # no mail: null MX, SPF -all, DMARC reject

@@ -142,7 +142,7 @@ audit() { # audit <description> <status> <needle> <arguments...>
   fi
 }
 
-audit "audit: the listing matches, NS and SOA of the zone left out" 0 "audit: 27 records match (4 by name and type only), 0 differences, 1 zones without a listing" audit "$listing"
+audit "audit: the listing matches; NS, SOA and a token of an ACME client are left out" 0 "audit: 27 records match (4 by name and type only), 0 differences, 1 zones without a listing, 1 ACME tokens left alone" audit "$listing"
 audit "audit: with the root's addresses every value is compared" 0 "audit: 27 records match, 0 differences" --addresses "$examples/addresses.json" audit "$listing"
 audit "audit: a zone without a listing is named, and is no difference" 0 "internal/svc.example.org" audit "$listing"
 
@@ -162,6 +162,12 @@ change '.public["example.net"] = []'
 audit "audit: a listed zone the code does not know" 1 "zone not in code" audit "$tmp/listing.json"
 change '.public["example.org"] |= map(if .type == "MX" then .values = ["0 EXAMPLE-org.mail.example.net"] else . end)'
 audit "audit: names in values are compared without case and final dot" 0 "0 differences" audit "$tmp/listing.json"
+change '.public["example.org"] |= map(if .type == "SRV" then .values = ["10 5 5060 sip.example.net"] else . end)'
+audit "audit: under other, a name without its final dot is another name" 1 "code: 10 5 5060 sip.example.net.  zone: 10 5 5060 sip.example.net" audit "$tmp/listing.json"
+change '.public["example.org"] += [{name: "_acme-challenge.www", type: "TXT", ttl: null, values: ["Zm9v"]}]'
+audit "audit: a token at an _acme-challenge name is left alone" 0 "2 ACME tokens left alone" audit "$tmp/listing.json"
+change '.public["acme.example.com"] += [{name: "gone-svc-example-org", type: "TXT", ttl: null, values: ["Zm9v"]}]'
+audit "audit: a token for a name the catalog no longer has is reported" 1 "not in code" audit "$tmp/listing.json"
 echo '["not a listing"]' >"$tmp/listing.json"
 audit "audit: a file that is no listing is wrong use" 2 "is not a listing" audit "$tmp/listing.json"
 audit "audit: --json lists every record with its state" 0 '"state": "ok"' --json audit "$listing"
@@ -182,7 +188,7 @@ cat >"$tmp/bin/curl" <<CURL
 #!/usr/bin/env bash
 cat >"$tmp/config"
 printf '%s\n' "\$@" >"$tmp/args"
-for a in "\$@"; do case \$a in *zones/gone.example.org/*) echo '{"error":{"message":"zone not found"}}'; exit 22 ;; *page=1) cat "$tmp/p1.json" ;; *page=2) cat "$tmp/p2.json" ;; esac; done
+for a in "\$@"; do case \$a in *zones/gone.example.org/*) echo '{"error":{"code":"not_found","message":"zone not found"}}'; exit 22 ;; *page=1) cat "$tmp/p1.json" ;; *page=2) cat "$tmp/p2.json" ;; esac; done
 CURL
 chmod +x "$tmp/bin/curl"
 fetch() { PATH="$tmp/bin:$PATH" HCLOUD_TOKEN=token-for-the-test "$repo/bin/dns-listing-hetzner" "$@"; }
@@ -204,8 +210,8 @@ else
   fail "the token reached curl's arguments, or not its config"
 fi
 out=$(fetch gone.example.org 2>&1) && status=0 || status=$?
-if [[ $status -eq 2 ]] && grep -qF "zone not found" <<<"$out"; then
-  echo "ok   a zone the API does not have is named, with the API's message"
+if [[ $status -eq 2 ]] && grep -qF "zone not found" <<<"$out" && grep -qF "is the zone in another one?" <<<"$out"; then
+  echo "ok   a zone the API does not have is named, with the API's message and the usual cause"
 else
   fail "an unknown zone gave status $status: $out"
 fi

@@ -17,12 +17,18 @@ module "dns" {
   records = yamldecode(file("${path.module}/dns/records.yml"))
   catalog = module.catalog
 
-  # The addresses the file marks `tofu`, from the resources that own them.
+  # The addresses the file marks `tofu`, from the resources that own them:
+  # the address the server answers on.
   addresses = {
-    web = { a = [hcloud_primary_ip.web.ip_address], aaaa = [hcloud_primary_ip.web_v6.ip_address] }
+    web = { a = [hcloud_server.web.ipv4_address], aaaa = [hcloud_server.web.ipv6_address] }
   }
 }
 ```
+
+Give the address a server answers on, not the network it was assigned. What a
+provider calls the IPv6 address of a primary IP can be the network itself
+(`<prefix>::`); a name that points there answers nothing. The module refuses
+an `aaaa` that ends in `::`.
 
 A full input and its output: [`examples/dns/records.yml`](../../../examples/dns/records.yml)
 (next to [`examples/catalog/catalog.yml`](../../../examples/catalog/catalog.yml))
@@ -73,14 +79,27 @@ internal:                              # zones only clients inside can resolve
   to the names the catalog derives.
 - **Record types:** `a`, `aaaa`, `cname`, `txt`, `mx`, `caa`, and under
   `other` any further type with its values as the zone would hold them
-  (`other: { SRV: ["10 5 5060 sip.example.net"] }`). Internal records are
+  (`other: { SRV: ["10 5 5060 sip.example.net."] }`). Internal records are
   `to`, `a`, `aaaa` and `cname`.
 - **`cname`** without a dot is a name of the same zone; with dots it is a
   full name.
+- **`mx`** is `<priority> <host>` with the host as a full name; `0 .` says
+  the domain takes no mail.
+- **Names inside values.** The host of a `cname` and of an `mx` is written
+  as a full name; the list holds it without the final dot, and a driver adds
+  the dot when it writes. Values under `other` are passed on as they are
+  written, so write them as a zone file has them, names with the final dot
+  (`SRV: ["10 5 5060 sip.example.net."]`). Without the dot a zone reads the
+  name as relative to itself.
 - **`txt`** is plain text. Quoting it and splitting a long value is a
   driver's job.
 - **`ttl`** is stated per type (`ttl: { txt: 3600 }`); left out, the zone's
   default applies.
+- **What an ACME client writes is not stated.** TXT records at
+  `_acme-challenge` names, and at the catalog's challenge targets in the
+  challenge zone, come and go while a client proves a name. In the file a
+  driver would hold an old token in place and work against the client, so the
+  module refuses them and `audit` leaves them alone.
 - **`mail: none`** on a public zone gives the three records of a domain that
   sends and receives no mail: a null MX, SPF `-all` and DMARC `reject`. Any
   other mail setup is stated record by record.
@@ -108,7 +127,7 @@ Each rule is a precondition on the output named, with its own message.
 |---|---|
 | `zones` | `schema` is 1; no unknown keys; `addresses`, `public`, `internal`, zones and records are maps; a zone is a domain name and a record name is relative, in lowercase; `mail` is `none`; internal zones need `site.dns` in the catalog; with challenge names in the catalog, the services domain and the challenge zone are declared public zones |
 | `addresses` | an address has `a`, `aaaa` or both; `a` is IPv4 and `aaaa` IPv6; `to` names a declared address; a declared address is used; the root gives exactly the addresses marked `tofu` |
-| `records` | a record has at least one value; `a` is IPv4 and `aaaa` IPv6; a type under `other` is in capitals and none of the types with a field of their own; a `ttl` is stated for a type the record has, at least 60; no name and type twice; a name with a CNAME has no other record; a name the catalog derives gets no record from the file; a public record of the services domain does not have a name the catalog uses inside; `mail: none` and a stated MX, SPF or DMARC do not go together; a CNAME without a dot points at a name that exists in the zone; the address of a routed device is not stated a second time |
+| `records` | a record has at least one value; `a` is IPv4 and `aaaa` IPv6; no `aaaa` ends in `::`; an `mx` is `<priority> <host>` with a full name; no TXT where an ACME client writes; a type under `other` is in capitals and none of the types with a field of their own; a `ttl` is stated for a type the record has, at least 60; no name and type twice; a name with a CNAME has no other record; a name the catalog derives gets no record from the file; a public record of the services domain does not have a name the catalog uses inside; `mail: none` and a stated MX, SPF or DMARC do not go together; a CNAME without a dot points at a name that exists in the zone; the address of a routed device is not stated a second time |
 
 Every rule has a file in [`examples/dns/invalid/`](../../../examples/dns/invalid/)
 that must fail the plan with that rule's message and no other. The one rule
@@ -132,8 +151,13 @@ compares the list with **listings** of what zones really hold:
 `name` is relative to the zone (`@` for the zone itself), `ttl` is `null`
 where the zone's default applies, TXT values are plain text. For every listed
 zone it reports what stands only in code, only in the zone, or differs in
-value or TTL. NS and SOA of the zone itself are left out. A zone without a
-listing is named and not compared.
+value or TTL. NS and SOA of the zone itself are left out, and so are the
+tokens of an ACME client (TXT at `_acme-challenge` names and at the catalog's
+challenge targets); the summary counts them. A token at a challenge target
+the catalog no longer has is reported, since nothing will remove it. The host
+of a CNAME or MX is compared without case and final dot; every other value
+has to match as it is written. A zone without a listing is named and not
+compared.
 
 A record whose value comes from OpenTofu is compared by name and type, and by
 value too when `--addresses` gives the root's addresses.

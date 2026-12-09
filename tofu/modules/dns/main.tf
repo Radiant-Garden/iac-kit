@@ -200,7 +200,10 @@ locals {
       for r in local.record_list : [
         for f in local.list_fields : {
           horizon = r.horizon, zone = r.zone, name = r.name, path = r.path, type = upper(f), ttl_key = f
-          values  = local.field_values[r.path][f], to = null, source = "records", detail = ""
+          # A host in an MX is kept as a CNAME target is: the full name
+          # without the final dot. "0 ." (no mail) keeps its dot.
+          values = f != "mx" ? local.field_values[r.path][f] : [for v in local.field_values[r.path][f] : can(regex(" \\.$", v)) ? v : trimsuffix(v, ".")]
+          to     = null, source = "records", detail = ""
         } if local.field_values[r.path][f] != null
       ]
     ]),
@@ -241,6 +244,25 @@ locals {
       for v in s.values : "${s.path}.${s.ttl_key}: ${v}"
       if s.type == "A" ? (!can(regex(local.ipv4_regex, v)) || !can(cidrhost("${v}/32", 0))) : (!can(regex(":", v)) || !can(cidrhost("${v}/128", 0)))
     ] if contains(["A", "AAAA"], s.type) && s.to == null
+  ])
+
+  # <priority> <host>, the host a full name; "0 ." says the domain takes no mail.
+  rule_bad_mx = flatten([
+    for s in local.file_sets : [
+      for v in s.values : "${s.path}.mx: ${v}"
+      if !can(regex("^[0-9]{1,5} (\\.|[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)+)$", v))
+    ] if s.type == "MX"
+  ])
+
+  # What an ACME client writes while it proves a name, and removes again: TXT
+  # at _acme-challenge names, and at the catalog's challenge targets in the
+  # challenge zone. Stated in the file, a driver would hold an old token in
+  # place and fight the client.
+  challenge_zone   = try(local.site.acme.challenge_zone, null)
+  challenge_labels = [for fqdn in keys(var.catalog.acme_names) : var.catalog.acme_names[fqdn].label]
+  rule_acme_owned = distinct([
+    for s in local.file_sets : "${s.path}.txt"
+    if s.type == "TXT" && (can(regex("^_acme-challenge(\\.|$)", s.name)) || (s.zone == local.challenge_zone && contains(local.challenge_labels, s.name)))
   ])
 
   first_class_types = ["A", "AAAA", "CNAME", "TXT", "MX", "CAA"]
@@ -318,6 +340,15 @@ locals {
       detail = join(", ", distinct([for s in g : s.detail if s.detail != ""]))
     }
   }
+
+  # <prefix>:: is the network, not a host in it. What a cloud provider calls
+  # the IPv6 address of a server is often just that, and a name pointing
+  # there answers nothing.
+  rule_network_addresses = flatten([
+    for k in sort(keys(local.records)) : [
+      for v in local.records[k].values : "${k}: ${v}" if endswith(v, "::")
+    ] if local.records[k].type == "AAAA" && local.records[k].values != null
+  ])
 
   zones = {
     public = {

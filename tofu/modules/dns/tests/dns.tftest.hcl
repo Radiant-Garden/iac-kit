@@ -323,6 +323,52 @@ run "invalid_unknown_key" {
   expect_failures = [output.zones]
 }
 
+run "invalid_mx_host" {
+  command = plan
+
+  variables {
+    records = yamldecode(file("../../../examples/dns/invalid/mx-host.yml"))
+    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
+  }
+
+  expect_failures = [output.records]
+}
+
+run "invalid_acme_token" {
+  command = plan
+
+  variables {
+    records = yamldecode(file("../../../examples/dns/invalid/acme-token.yml"))
+    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
+  }
+
+  expect_failures = [output.records]
+}
+
+run "invalid_aaaa_network" {
+  command = plan
+
+  variables {
+    records = yamldecode(file("../../../examples/dns/invalid/aaaa-network.yml"))
+    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
+  }
+
+  expect_failures = [output.records]
+}
+
+# What a cloud provider calls a server's IPv6 address can be the network.
+run "addresses_from_the_root_network" {
+  command = plan
+
+  variables {
+    records   = yamldecode(file("../../../examples/dns/records.yml"))
+    catalog   = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
+    addresses = { web = { a = ["203.0.113.5"], aaaa = ["2001:db8:1234::"] } }
+  }
+
+  expect_failures = [output.records]
+}
+
 # The same module with another catalog. It comes after every run that reads
 # run.catalog: tofu test keeps one state per module source, so from here on
 # only this run's outputs can be read.
