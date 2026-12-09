@@ -10,6 +10,7 @@ example.net
 # Vendors and standards the kit links to or pulls from
 github.com
 hetzner.cloud
+netbird.io
 ghcr.io
 opentofu.org
 json-schema.org

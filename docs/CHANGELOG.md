@@ -8,6 +8,13 @@ module outputs may change in any minor release; such changes are listed under
 
 ## [Unreleased]
 
+### Added
+
+- `ansible/`: the Ansible collection `radiantgarden.iac_kit`, installed from
+  git at the kit's tag. Its first role, `netbird`, installs the NetBird
+  client from the signed package repository, runs it as a service and enrols
+  the host once under its name. A peer that is enrolled is left alone.
+
 ### Changed
 
 - `mail: none` is stricter, and four records instead of three. DMARC now

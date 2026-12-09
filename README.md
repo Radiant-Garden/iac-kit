@@ -12,6 +12,7 @@ Customer repositories **reference** the kit by a pinned tag; they never fork it.
 ## What is here
 
 ```
+ansible/                        the Ansible collection radiantgarden.iac_kit: roles for the hosts
 bin/catalog                     check a catalog and look things up in it
 bin/dns                         check the DNS records and compare them with the real zones
 bin/dns-listing-hetzner         what public zones at Hetzner hold, for bin/dns audit
@@ -32,6 +33,7 @@ examples/dns/                   an example records file, its expected list, inva
 examples/dns-hetzner/           an example root: three zones at Hetzner written from the list
 examples/netbird/               an example root: the catalog turned into NetBird, with its internal zone
 examples/ci/                    a scheduled audit of the zones, to copy
+examples/ansible/               an example play that uses the collection
 examples/secrets/               an example register with SOPS files, invalid registers
 ci/                             checks run by CI (and locally)
 docs/design.md                  what the kit is for, how it works, the rules it is built by
@@ -166,6 +168,15 @@ policy per thing, role and protocol, and the networks that reach what cannot
 run a client itself. OpenTofu owns the groups of machines and the rules
 between groups, never who of the people is in a group.
 
+## On the hosts
+
+The Ansible collection [`radiantgarden.iac_kit`](ansible/README.md) holds the
+roles for the hosts the catalog describes. It is installed from git at the
+same tag as the modules. Its first role,
+[`netbird`](ansible/roles/netbird/README.md), installs the NetBird client
+from the signed package repository and enrols the host once, under the name
+OpenTofu looks its peer up by.
+
 ## Credentials
 
 A repository's SOPS files hold the values; `secrets/register.yml` holds what
@@ -266,7 +277,7 @@ and [`examples/secrets/listings/`](examples/secrets/listings/).
 
 ## Requirements
 
-OpenTofu ≥ 1.11. `bin/catalog` and `bin/dns` also need jq and column;
+OpenTofu ≥ 1.11; the collection needs ansible-core ≥ 2.16. `bin/catalog` and `bin/dns` also need jq and column;
 `bin/secrets` needs jq, git and column (not sops); `bin/dns-listing-hetzner`
 needs curl and jq.
 
@@ -288,6 +299,7 @@ CHECK_JSONSCHEMA="pipx run check-jsonschema==0.33.0" ci/check-examples.sh
 ci/check-lookups.sh                              # bin/catalog answers match the example
 CHECK_JSONSCHEMA="pipx run check-jsonschema==0.33.0" ci/check-dns.sh   # the same for bin/dns, and audit
 CHECK_JSONSCHEMA="pipx run check-jsonschema==0.33.0" ci/check-secrets.sh
+(cd ansible && pipx run ansible-lint --profile production)   # the collection
 python3 ci/allowlist-check.py --self-test        # the checker still catches what it is for
 python3 ci/allowlist-check.py                    # no names or addresses outside ci/allowlist.txt
 python3 ci/allowlist-check.py --commits HEAD     # same for commit messages

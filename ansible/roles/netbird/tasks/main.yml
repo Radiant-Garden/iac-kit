@@ -1,0 +1,110 @@
+---
+# The NetBird client on a host or guest: installed from the signed package
+# repository, running as a service, enrolled once under the host's name.
+#
+# A peer that is enrolled is left alone: no second enrolment, no change of
+# its name or its switches. What NetBird knows it by (its id, its address)
+# stays as it is.
+
+# In a container the tunnel device has to be handed in by the host; without
+# it the client installs and then cannot connect.
+- name: Look for the tunnel device
+  ansible.builtin.stat:
+    path: /dev/net/tun
+  register: netbird_tun
+
+- name: The tunnel device is there
+  ansible.builtin.assert:
+    that: netbird_tun.stat.exists and netbird_tun.stat.ischr
+    fail_msg: >-
+      {{ inventory_hostname }} has no /dev/net/tun. In a container the host
+      has to pass the device in; do that, restart the container and run this
+      again.
+    quiet: true
+
+- name: Packages the repository tasks need
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - python3-debian
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Directory for repository keys
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# The packages are checked against this key by apt. The key itself comes
+# over TLS; netbird_apt_key_checksum pins it.
+- name: NetBird's signing key
+  ansible.builtin.get_url:
+    url: https://pkgs.netbird.io/debian/public.key
+    dest: /etc/apt/keyrings/netbird.asc
+    owner: root
+    group: root
+    mode: "0644"
+    checksum: "{{ netbird_apt_key_checksum | default(omit, true) }}"
+
+- name: NetBird's package repository
+  ansible.builtin.deb822_repository:
+    name: netbird
+    types: deb
+    uris: https://pkgs.netbird.io/debian
+    suites: stable
+    components: main
+    signed_by: /etc/apt/keyrings/netbird.asc
+  register: netbird_repository
+
+- name: NetBird
+  ansible.builtin.apt:
+    name: netbird
+    update_cache: "{{ netbird_repository is changed }}"
+
+- name: NetBird as a service
+  ansible.builtin.command: netbird service install
+  args:
+    creates: /etc/systemd/system/netbird.service
+
+- name: The service runs, and starts with the host
+  ansible.builtin.systemd_service:
+    name: netbird
+    enabled: true
+    state: started
+
+- name: Ask the client where it stands
+  ansible.builtin.command: netbird status
+  register: netbird_status
+  changed_when: false
+  failed_when: false
+
+- name: Enrol
+  when: "'Management: Connected' not in netbird_status.stdout"
+  block:
+    - name: A setup key is given
+      ansible.builtin.assert:
+        that: netbird_setup_key | length > 0
+        fail_msg: >-
+          {{ inventory_hostname }} is not connected to NetBird, and
+          netbird_setup_key is empty. Hand the key in from where it is kept.
+        quiet: true
+
+    # The key goes in through the environment: on the command line every
+    # user of the host could read it.
+    - name: Connect under the host's name
+      ansible.builtin.command:
+        argv: >-
+          {{
+            ['netbird', 'up',
+             '--hostname', netbird_hostname,
+             '--disable-dns=' ~ (netbird_disable_dns | bool | lower),
+             '--disable-client-routes=' ~ (netbird_disable_client_routes | bool | lower)]
+            + (['--management-url', netbird_management_url] if netbird_management_url else [])
+          }}
+      environment:
+        NB_SETUP_KEY: "{{ netbird_setup_key }}"
+      no_log: true
+      changed_when: true
