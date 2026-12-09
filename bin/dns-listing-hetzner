@@ -45,6 +45,10 @@ for zone in "$@"; do
         echo "dns-listing-hetzner: cannot read zone $zone:"
         sed 's/^/  /' "$work/curl.err"
         jq -r '"  " + (.error.message // empty)' "$work/page.json" 2>/dev/null || true
+        # The usual cause with more than one project.
+        if [[ $(jq -r '.error.code // empty' "$work/page.json" 2>/dev/null) == not_found ]]; then
+          echo "  (a token reads one project only: is the zone in another one?)"
+        fi
       } >&2
       exit 2
     fi

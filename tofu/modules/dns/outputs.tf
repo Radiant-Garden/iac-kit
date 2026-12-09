@@ -75,6 +75,18 @@ output "records" {
     error_message = "DNS: a record's a is an IPv4 address and its aaaa an IPv6 address: ${join(", ", local.rule_bad_record_values)}."
   }
   precondition {
+    condition     = length(local.rule_bad_mx) == 0
+    error_message = "DNS: an mx is <priority> <host> with the host as a full name, or 0 . for a domain without mail: ${join(", ", local.rule_bad_mx)}."
+  }
+  precondition {
+    condition     = length(local.rule_acme_owned) == 0
+    error_message = "DNS: an ACME client writes and removes these TXT records itself; they are not stated: ${join(", ", local.rule_acme_owned)}."
+  }
+  precondition {
+    condition     = length(local.rule_network_addresses) == 0
+    error_message = "DNS: an aaaa that ends in :: is a network, not a host; give the address the server answers on: ${join(", ", local.rule_network_addresses)}."
+  }
+  precondition {
     condition     = length(local.rule_bad_other_types) == 0
     error_message = "DNS: a type under `other` is written in capitals and is none of the types that have a field of their own, nor NS or SOA of the zone itself: ${join(", ", local.rule_bad_other_types)}."
   }

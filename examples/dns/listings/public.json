@@ -41,6 +41,14 @@
         "values": [
           "v=DMARC1; p=reject;"
         ]
+      },
+      {
+        "name": "wiki-svc-example-org",
+        "type": "TXT",
+        "ttl": null,
+        "values": [
+          "Zm9vYmFyLXRva2VuLWxlZnQtYmVoaW5k"
+        ]
       }
     ],
     "example.org": [
@@ -115,7 +123,7 @@
         "type": "SRV",
         "ttl": null,
         "values": [
-          "10 5 5060 sip.example.net"
+          "10 5 5060 sip.example.net."
         ]
       },
       {

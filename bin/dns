@@ -186,10 +186,17 @@ case $cmd in
     done
     listing=$(jq -s 'reduce .[] as $l ({}; . * $l)' "$@")
     result=$(jq --argjson listing "$listing" '
-      # Names in values are compared without case and without the final dot.
-      def norm($t): if ($t | IN("CNAME", "MX", "NS", "SRV", "AAAA")) then ascii_downcase | sub("(?<x>[^.])\\.$"; "\(.x)") else . end;
+      # The host of a CNAME or MX is a full name without the final dot in the
+      # list; a zone has it with the dot. Every other value has to match as it
+      # is written (apart from case in an IPv6 address): under `other` the
+      # file holds what the zone holds, and a missing final dot there is a
+      # different name.
+      def norm($t): if ($t | IN("CNAME", "MX")) then ascii_downcase | sub("(?<x>[^ .])\\.$"; "\(.x)") elif $t == "AAAA" then ascii_downcase else . end;
       def nvals($t): map(norm($t)) | sort;
+      def fqdn($zone): if .name == "@" then $zone else "\(.name).\($zone)" end;
       . as $m | $listing as $l
+      # Where an ACME client writes its tokens: the targets of the challenge names.
+      | ([$m.records[] | select(.source == "catalog" and (.name | startswith("_acme-challenge."))) | .values[0]]) as $targets
       | ([$m.records[] | "\(.horizon)/\(.zone)"] + [$m.zones | to_entries[] | .key as $h | .value | keys[] | "\($h)/\(.)"] | unique) as $in_code
       | ([$l | to_entries[] | .key as $h | .value | keys[] | "\($h)/\(.)"]) as $listed
       | [
@@ -202,20 +209,23 @@ case $cmd in
             | (($code | keys) + ($real | keys) | unique)[] | . as $k | $code[$k] as $c | $real[$k] as $r
             | {zone: $z, name: ($c.name // $r.name), type: ($c.type // $r.type)}
               + (if $r == null then {state: "not in the zone", note: "stated in \($c.source)"}
+                 elif $c == null and $r.type == "TXT" and (($r.name | test("^_acme-challenge(\\.|$)")) or (($r | fqdn($zone)) as $f | $targets | index($f)))
+                   then {state: "acme token", note: "written by an ACME client; not compared"}
                  elif $c == null then {state: "not in code", note: ($r.values | join(" | "))}
                  elif $c.values == null then {state: "ok", note: "value not compared: \(if $c.to then "address \($c.to) from Tofu" else $c.detail end)"}
                  elif ($c.values | nvals($c.type)) != (($r.values // []) | nvals($c.type)) then {state: "differs", note: "code: \($c.values | join(" | "))  zone: \($r.values | join(" | "))"}
                  elif $c.ttl != ($r.ttl // null) then {state: "differs", note: "ttl in code: \($c.ttl // "none")  in the zone: \($r.ttl // "none")"}
                  else {state: "ok", note: ""} end))
         ]' <<<"$model")
-    findings=$(jq '[.[] | select(.state | IN("ok", "no listing") | not)] | length' <<<"$result")
+    findings=$(jq '[.[] | select(.state | IN("ok", "no listing", "acme token") | not)] | length' <<<"$result")
     if $json; then jq . <<<"$result"; else
       # column drops empty cells, so an empty one is shown as a dash.
       jq -r 'def cell: if . == "" then "-" else . end;
-        .[] | select(.state != "ok") | "\(.zone)\t\(.name | cell)\t\(.type | cell)\t\(.state)\t\(.note | cell)"' <<<"$result" | table $'ZONE\tNAME\tTYPE\tSTATE\tNOTE'
+        .[] | select(.state | IN("ok", "acme token") | not) | "\(.zone)\t\(.name | cell)\t\(.type | cell)\t\(.state)\t\(.note | cell)"' <<<"$result" | table $'ZONE\tNAME\tTYPE\tSTATE\tNOTE'
       jq -r '([.[] | select(.state == "ok" and (.note | startswith("value not compared")))] | length) as $by_name
         | "audit: \([.[] | select(.state == "ok")] | length) records match" + (if $by_name > 0 then " (\($by_name) by name and type only)" else "" end)
-          + ", \([.[] | select(.state | IN("ok", "no listing") | not)] | length) differences, \([.[] | select(.state == "no listing")] | length) zones without a listing"' <<<"$result"
+          + ", \([.[] | select(.state | IN("ok", "no listing", "acme token") | not)] | length) differences, \([.[] | select(.state == "no listing")] | length) zones without a listing"
+          + (([.[] | select(.state == "acme token")] | length) as $n | if $n > 0 then ", \($n) ACME tokens left alone" else "" end)' <<<"$result"
     fi
     ((findings == 0)) || exit 1
     ;;
