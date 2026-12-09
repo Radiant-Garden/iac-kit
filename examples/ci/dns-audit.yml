@@ -1,6 +1,9 @@
 # A scheduled check of the DNS zones against the records file, for the
 # repository that owns the zones. Copy it to .github/workflows/ and change
-# the zones, the secrets and the tag.
+# what is marked "yours": the paths, the zones, the secrets, the versions.
+#
+# The actions are named by tag to keep the example readable. Pin them by
+# commit where you pin the rest of your workflows that way.
 #
 # A plan cannot see a record somebody makes by hand in a zone. This can: it
 # reads the zones and fails when they differ from what the file states.
@@ -15,7 +18,11 @@ permissions:
   contents: read
 
 env:
+  # Yours: the kit's tag, the same as in the module sources of your root.
   KIT_VERSION: v0.4.0
+  # Yours: where the two files are, from the top of the repository.
+  CATALOG: catalog.yml
+  RECORDS: dns/records.yml
 
 jobs:
   audit:
@@ -26,12 +33,13 @@ jobs:
           persist-credentials: false
       - uses: opentofu/setup-opentofu@v2
         with:
+          tofu_version: 1.11.5 # yours: the version your root runs
           tofu_wrapper: false
       - name: the kit, at the version this repository pins
         run: git clone --depth 1 --branch "$KIT_VERSION" https://github.com/Radiant-Garden/iac-kit.git "$RUNNER_TEMP/kit"
 
       # One token per Hetzner project, each able to read only. Zones follow
-      # the variable that holds their project's token.
+      # the variable that holds their project's token. Yours: the zones.
       - name: what the zones hold
         run: |
           "$RUNNER_TEMP/kit/bin/dns-listing-hetzner" \
@@ -45,17 +53,17 @@ jobs:
       # with another value. Without --addresses it needs no state; records
       # whose value OpenTofu supplies are compared by name and type.
       - name: audit
-        run: '"$RUNNER_TEMP/kit/bin/dns" audit "$RUNNER_TEMP/listing.json"'
+        run: '"$RUNNER_TEMP/kit/bin/dns" -c "$CATALOG" -f "$RECORDS" audit "$RUNNER_TEMP/listing.json"'
 
       # Never fails: warnings and hints are for a person to read.
       - name: lint
         if: always()
-        run: '"$RUNNER_TEMP/kit/bin/dns" lint'
+        run: '"$RUNNER_TEMP/kit/bin/dns" -c "$CATALOG" -f "$RECORDS" lint'
 
       # Fails on a finding (a target that is gone, a certificate that is not
       # the name's), not on a hint. Asks the network from the runner.
       - name: probe
         if: always()
         run: |
-          sudo apt-get install --yes --no-install-recommends dnsutils >/dev/null
-          "$RUNNER_TEMP/kit/bin/dns" probe --connect
+          command -v dig >/dev/null || { sudo apt-get update >/dev/null && sudo apt-get install --yes --no-install-recommends dnsutils >/dev/null; }
+          "$RUNNER_TEMP/kit/bin/dns" -c "$CATALOG" -f "$RECORDS" probe --connect

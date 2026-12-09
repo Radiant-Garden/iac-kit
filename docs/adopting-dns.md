@@ -34,20 +34,35 @@ names the catalog derives.
 Then, by hand:
 
 - **Addresses of your own servers.** Declare each under `addresses` as
-  `tofu` and point at it with `to:`; the root supplies the value. `init`
-  marks the lines.
-- **Trap: the IPv6 address.** What a provider calls the IPv6 address of a
-  primary IP can be the network (`<prefix>::`), which answers nothing. Give
-  the address the server answers on. The module refuses an `aaaa` ending in
-  `::`, and an audit with `--addresses` shows a zone that still holds one.
+  `tofu` and point at it with `to:`; the root supplies the value in the next
+  step. `init` marks the lines, and lists at the top which addresses several
+  names share: each of those is one named address.
 
-Done when `audit` reports 0 differences, with and without `--addresses`.
+Done when `audit` reports 0 differences. Records that point at a `tofu`
+address are compared by name and type for now.
 
 ## 3. Check the file on every plan
 
 Call the `dns` module in the root, with `records`, `catalog` and
-`addresses`. From now on a broken rule fails the plan. Nothing is written
-yet.
+`addresses`, and add an output with the addresses it was given, for the
+audit. From now on a broken rule fails the plan. Nothing is written yet.
+
+```sh
+tofu output -json dns_addresses > addresses.json
+bin/dns --addresses addresses.json audit listing.json     # 0 differences
+```
+
+- **Trap: the IPv6 address.** What a provider calls the IPv6 address of a
+  primary IP can be the network (`<prefix>::`), which answers nothing. Give
+  the address the server answers on. The module refuses an `aaaa` ending in
+  `::`, and this audit shows a zone that still holds one.
+- **Trap: stated twice until step 5.** A record the root already writes with
+  a resource of its own now stands there and in the file. Change both, or
+  wait with the change until the takeover is done.
+
+Done when `audit` reports 0 differences with `--addresses` too. A difference
+here is a record whose value in the zone is not what the root would write: a
+fault to fix after step 5.
 
 ## 4. Look at what the rules do not catch
 
@@ -62,9 +77,17 @@ zone. `probe` finds names that point at something that is gone or that
 answers as somebody else: a takeover risk, and the best reason to delete a
 record.
 
-- **Fix each as a change of its own**, in the zone and the file together,
-  and audit again. Do not fold fixes into the takeover: its plan is easy to
-  review only while it changes nothing.
+- **Delete now, repair later.** What should go (a name that points at
+  something gone, a leftover of a former provider) is deleted now, in the
+  zone and the file together: the driver never touches what the file does
+  not state, so nobody else will. What should stay with another value (a
+  misspelled address, a wrong record) is easier after step 5: then it is an
+  edit of the file, and the plan shows it.
+- **Do not fold either into the takeover.** Its plan is easy to review only
+  while it changes nothing.
+- **Trap: `mail: none` bounces mail.** Before a zone is set to it, find out
+  whether a mailbox or a forward still lives there. A person knows; DNS does
+  not.
 - **Trap: ACME tokens.** TXT records at `_acme-challenge` names come and go.
   They are not stated, and `audit` lists them and leaves them alone. One that
   no challenge name of the catalog points at was left behind; delete it by
@@ -109,6 +132,9 @@ differences.
   then remove.
 
 These show as updates in place, with no value changed.
+
+**From here on, nobody changes a managed record in the console.** The next
+apply puts back what the file says. The labels say so where people look.
 
 ## 7. Keep watch
 

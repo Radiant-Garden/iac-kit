@@ -111,8 +111,11 @@ TF
   derived=$(tofu -chdir="$work" show -json "$work/plan" | jq '.planned_values.outputs.catalog.value')
   jq -s 'reduce .[] as $l ({}; . * $l)' "$@" | jq -r --argjson catalog "$derived" '
     def host: sub("(?<x>[^ .])\\.$"; "\(.x)");
-    # One value as it stands, several as a list.
-    def one_or_many: if length == 1 then .[0] | tojson else tojson end;
+    # A string the way a person would write it in YAML: bare where that is
+    # safe (a name, an IPv4 address), quoted everywhere else.
+    def y: if (test("^[A-Za-z_][A-Za-z0-9_.-]*$") and (ascii_downcase | IN("true", "false", "yes", "no", "on", "off", "null", "y", "n") | not))
+              or test("^[0-9]{1,3}(\\.[0-9]{1,3}){3}$") then . else tojson end;
+    def one_or_many: if length == 1 then .[0] | y else "[" + (map(y) | join(", ")) + "]" end;
     ($catalog.site.domains.services) as $services
     | ($catalog.site.acme.challenge_zone // null) as $challenge_zone
     | ([$catalog.acme_names[] | "_acme-challenge.\(.name)"]) as $challenge_names
@@ -129,15 +132,19 @@ TF
       def no_mail: (map(select(.name == "@" and .type == "MX")) | length == 1 and .[0].values == ["0 ."] and .[0].ttl == null)
         and (map(select(.name == "@" and .type == "TXT")) | length == 1 and .[0].values == ["v=spf1 -all"] and .[0].ttl == null)
         and (map(select(.name == "_dmarc" and .type == "TXT")) | length == 1 and .[0].values == ["v=DMARC1; p=reject;"] and .[0].ttl == null);
+      # The lines of one record set. txt, mx and caa are always lists, one
+      # value a line: a second value is then one more line.
       def field: .type as $t
         | if $t == "A" then "a: \(.values | one_or_many)   # address"
           elif $t == "AAAA" then "aaaa: \(.values | one_or_many)   # address"
-          elif $t == "CNAME" then "cname: \(.values[0] | host | tojson)"
-          elif $t == "TXT" then "txt: \(.values | one_or_many)"
-          elif $t == "MX" then "mx: \(.values | map(if . == "0 ." then . else host end) | one_or_many)"
-          elif $t == "CAA" then "caa: \(.values | one_or_many)"
+          elif $t == "CNAME" then "cname: \(.values[0] | host | y)"
+          elif $t == "TXT" then "txt:", (.values[] | "  - \(tojson)")
+          elif $t == "MX" then "mx:", (.values[] | "  - \(if . == "0 ." then . else host end | tojson)")
+          elif $t == "CAA" then "caa:", (.values[] | "  - \(tojson)")
           else empty end;
-      ([$zones[] | length] | add // 0) as $listed
+      # An address that several names share is one fact: worth one name.
+      ([$zones | to_entries[] | .key as $zone | .value[] | select(.type == "A" or .type == "AAAA") | {zone: $zone, name, value: .values[]}]
+        | group_by(.value) | map(select(length > 1) | "#     \(.[0].value) on " + (map(if .name == "@" then .zone else "\(.name).\(.zone)" end) | unique | join(", ")))) as $shared
     | "# A first records file, written by bin/dns init from listings of the zones.",
       "# Every record stands here as its zone holds it, so bin/dns audit reports no",
       "# difference against the same listings. Left out: NS and SOA of each zone,",
@@ -146,6 +153,7 @@ TF
       "# To do by hand, each as a change of its own:",
       "#   - An address of a server OpenTofu creates: declare it under `addresses`",
       "#     as tofu and point at it with `to:` (the lines marked \"address\").",
+      (if ($shared | length) > 0 then "#     Addresses that several names share, each worth one named address:", $shared[] else empty end),
       "#   - A `note:` where you know why a record exists; `protect: true` on the",
       "#     few records whose loss stops mail or a website.",
       "#   - bin/dns lint and bin/dns probe --connect say what is likely a mistake.",
@@ -155,16 +163,16 @@ TF
       ($zones | keys[] as $zone | ($zones[$zone] | kept($zone)) as $sets
         | ($sets | no_mail) as $no_mail
         | (if $no_mail then $sets | map(select((.name == "@" and (.type == "MX" or .type == "TXT")) or (.name == "_dmarc" and .type == "TXT") | not)) else $sets end) as $sets
-        | if ($sets | length) == 0 and ($no_mail | not) then "  \($zone | tojson): {}"
+        | if ($sets | length) == 0 and ($no_mail | not) then "  \($zone | y): {}"
           else
-            "  \($zone | tojson):",
+            "  \($zone | y):",
             (if $no_mail then "    mail: none" else empty end),
             (if ($sets | length) > 0 then "    records:" else empty end),
             ($sets | group_by(.name)[] |
-              "      \(.[0].name | tojson):",
+              "      \(.[0].name | y):",
               (.[] | field | "        \(.)"),
-              (map(select(.type | IN("A", "AAAA", "CNAME", "TXT", "MX", "CAA") | not)) | if length > 0 then "        other: \(map({key: .type, value: .values}) | from_entries | tojson)" else empty end),
-              (map(select(.ttl != null) | {key: (.type | ascii_downcase), value: .ttl}) | if length > 0 then "        ttl: \(from_entries | tojson)" else empty end))
+              (map(select(.type | IN("A", "AAAA", "CNAME", "TXT", "MX", "CAA") | not)) | if length > 0 then "        other: { " + (map("\(.type): [\(.values | map(tojson) | join(", "))]") | join(", ")) + " }" else empty end),
+              (map(select(.ttl != null) | "\(.type | ascii_downcase): \(.ttl)") | if length > 0 then "        ttl: { \(join(", ")) }" else empty end))
           end)'
   exit 0
 fi
@@ -400,7 +408,7 @@ case $cmd in
           | select([$all[] | select(.horizon == "public" and .zone == $zone and (.type | IN("A", "AAAA", "CNAME")) and (.name == "@" or .name == "www" or (.name | startswith("www."))))] | length > 0)
           | select([$all[] | select(.horizon == "public" and .zone == $zone and .name == "@" and .type == "CAA")] | length == 0)
           | {level: "hint", zone: "public/\($zone)", name: "@", type: "CAA",
-             warning: "the zone has web names and no CAA record: any certificate authority may issue for it. State the ones in use (caa: 0 issue \"<their domain>\")"} ]' <<<"$model")
+             warning: "the zone has web names and no CAA record: any certificate authority may issue for it. State the ones in use, e.g. caa: [0 issue \"<their domain>\"]"} ]' <<<"$model")
     if $json; then jq . <<<"$result"; else
       jq -r '.[] | "\(.zone)\t\(.name)\t\(.type)\t\(.level)\t\(.warning)"' <<<"$result" | table $'ZONE\tNAME\tTYPE\tLEVEL\tWHAT'
       jq -r '"lint: \([.[] | select(.level == "warning")] | length) warnings" + (([.[] | select(.level == "hint")] | length) as $h | if $h > 0 then ", \($h) hints" else "" end)' <<<"$result"

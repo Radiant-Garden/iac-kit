@@ -192,7 +192,7 @@ if "$dns" -c "$catalog" init "$listing" >"$tmp/init.yml" 2>"$tmp/stderr"; then
   else
     fail "init: audit after init: status $status: $out"
   fi
-  for want in 'mail: none' '"svc.example.org": {}' 'ttl: {"txt":3600}' 'other: {"SRV":["10 5 5060 sip.example.net."]}' 'mx: "0 example-org.mail.example.net"' 'cname: "autodiscover.example.net"'; do
+  for want in 'mail: none' 'svc.example.org: {}' '"@":' 'ttl: { txt: 3600 }' 'other: { SRV: ["10 5 5060 sip.example.net."] }' '  - "0 example-org.mail.example.net"' 'cname: autodiscover.example.net' 'a: 203.0.113.10   # address' '203.0.113.5 on example.org, www.example.org'; do
     grep -qF -- "$want" "$tmp/init.yml" && echo "ok   init: $want" || fail "init does not write $want: $(cat "$tmp/init.yml")"
   done
   for not in '_acme-challenge' 'wiki-svc-example-org' 'ns1.example.net' 'hostmaster'; do
