@@ -64,12 +64,19 @@ module "dns_public" {
   source = "../../tofu/modules/dns-hetzner"
   zone   = "example.org"
   dns    = module.dns
+
+  # Shown in the console next to every record set this call writes.
+  labels = { managed-by = "iac-kit" }
 }
 
 module "dns_services" {
   source = "../../tofu/modules/dns-hetzner"
   zone   = module.catalog.site.domains.services
   dns    = module.dns
+
+  # Its challenge names point into the challenge zone, which this root makes:
+  # the zone first, so that no name points at a zone that is not there yet.
+  depends_on = [hcloud_zone.challenge]
 }
 
 # The challenge zone is the one zone this root creates. Replacing it would

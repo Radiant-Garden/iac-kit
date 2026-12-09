@@ -3,6 +3,7 @@
 # for `bin/dns audit`.
 #
 #   dns-listing-hetzner <zone>... > listing.json
+#   dns-listing-hetzner --token-env T1 <zone>... --token-env T2 <zone>... > listing.json
 #   bin/dns audit listing.json
 #
 # Reads every record set of each zone from the Hetzner Cloud API and prints
@@ -10,8 +11,11 @@
 # printed as plain text: the API gives them quoted and, when long, in pieces.
 # Reads only; it changes nothing.
 #
-# The API token comes from the environment (HCLOUD_TOKEN) and never appears
-# in the arguments of a process. A read-only token is enough.
+# The API token comes from the environment and never appears in the
+# arguments of a process: from HCLOUD_TOKEN, or from the variable --token-env
+# names. A token reads one project, so zones in several projects are listed
+# in one call by naming a variable before each project's zones. A read-only
+# token is enough.
 # Exit status: 0 fine, 2 wrong use or the API could not be read.
 # Needs curl and jq.
 set -euo pipefail
@@ -19,26 +23,40 @@ set -euo pipefail
 api=${HCLOUD_API:-https://api.hetzner.cloud/v1}
 
 usage() { sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
-case ${1:-} in
-  -h | --help) usage ;;
-  "") usage 2 >&2 ;;
-  -*) echo "dns-listing-hetzner: unknown option $1" >&2; usage 2 >&2 ;;
-esac
 for tool in curl jq; do
   command -v "$tool" >/dev/null || { echo "dns-listing-hetzner: needs $tool" >&2; exit 2; }
 done
-[[ -n ${HCLOUD_TOKEN:-} ]] || { echo "dns-listing-hetzner: HCLOUD_TOKEN is not set" >&2; exit 2; }
+
+# The zones in the order given, each with the variable that holds its token.
+zones=()
+token_envs=()
+token_env=HCLOUD_TOKEN
+while (($#)); do
+  case $1 in
+    -h | --help) usage ;;
+    --token-env)
+      [[ $# -ge 2 && $2 =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || { echo "dns-listing-hetzner: --token-env needs the name of a variable" >&2; exit 2; }
+      token_env=$2; shift 2 ;;
+    -*) echo "dns-listing-hetzner: unknown option $1" >&2; usage 2 >&2 ;;
+    *)
+      [[ $1 =~ ^[a-z0-9.-]+$ ]] || { echo "dns-listing-hetzner: \"$1\" is not a zone name" >&2; exit 2; }
+      [[ -n ${!token_env:-} ]] || { echo "dns-listing-hetzner: $token_env is not set" >&2; exit 2; }
+      zones+=("$1"); token_envs+=("$token_env"); shift ;;
+  esac
+done
+((${#zones[@]})) || usage 2 >&2
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-for zone in "$@"; do
-  [[ $zone =~ ^[a-z0-9.-]+$ ]] || { echo "dns-listing-hetzner: \"$zone\" is not a zone name" >&2; exit 2; }
+for i in "${!zones[@]}"; do
+  zone=${zones[$i]}
+  token_env=${token_envs[$i]}
   page=1
   : >"$work/$zone.sets"
   while [[ $page != null ]]; do
     # The token goes in through a config on standard input, not as an argument.
-    if ! printf 'header = "Authorization: Bearer %s"\n' "$HCLOUD_TOKEN" |
+    if ! printf 'header = "Authorization: Bearer %s"\n' "${!token_env}" |
       curl --config - --silent --show-error --fail-with-body --max-time 30 \
         "$api/zones/$zone/rrsets?per_page=100&page=$page" >"$work/page.json" 2>"$work/curl.err"; then
       {
@@ -47,7 +65,7 @@ for zone in "$@"; do
         jq -r '"  " + (.error.message // empty)' "$work/page.json" 2>/dev/null || true
         # The usual cause with more than one project.
         if [[ $(jq -r '.error.code // empty' "$work/page.json" 2>/dev/null) == not_found ]]; then
-          echo "  (a token reads one project only: is the zone in another one?)"
+          echo "  (a token reads one project only: is the zone in another one? --token-env names the variable for a project)"
         fi
       } >&2
       exit 2
@@ -63,6 +81,6 @@ for zone in "$@"; do
   done
 done
 
-for zone in "$@"; do
+for zone in "${zones[@]}"; do
   jq -s --arg z "$zone" '{($z): .}' "$work/$zone.sets"
 done | jq -s '{public: add}'

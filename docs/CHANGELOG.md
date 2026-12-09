@@ -6,6 +6,31 @@ All notable changes to this project are documented here. The format follows
 module outputs may change in any minor release; such changes are listed under
 **Breaking**.
 
+## [Unreleased]
+
+### Added
+
+- Records file: `note` (why a record exists, one line), shown by `bin/dns
+  list` and `show`; `protect: true` on a public record.
+- `bin/dns lint`: warnings about what the rules allow and is still likely a
+  mistake (a weak SPF, mail without DMARC, DMARC reports to a domain outside
+  the file, a name pointed at that has no record, a private address in a
+  public zone, a short TTL). Never a failure.
+- `bin/dns probe`: asks the network whether what the file points at outside
+  itself is still there; `--tls` also asks for a certificate that is not the
+  name's own.
+- `bin/dns takeover`: the `moved` blocks and the `import` block for taking
+  zones over with `dns-hetzner`, from the state and listings of the zones.
+- `bin/dns-listing-hetzner --token-env`: zones of several projects in one
+  call, each with its own token.
+- `dns-hetzner`: `labels` for every record set of a call; a record's `note`
+  is written as its comment; `protect: true` switches change protection on.
+
+### Changed
+
+- `bin/dns audit` lists the tokens of an ACME client instead of only
+  counting them, and says which are not at a challenge target of the catalog.
+
 ## [0.3.0] - 2026-12-09
 
 ### Added

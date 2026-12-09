@@ -95,6 +95,15 @@ internal:                              # zones only clients inside can resolve
   driver's job.
 - **`ttl`** is stated per type (`ttl: { txt: 3600 }`); left out, the zone's
   default applies.
+- **`note`** says in one line why a record exists
+  (`vpn: { to: office, note: "VPN gateway, asked for by the network team" }`).
+  `bin/dns list` and `show` print it, and a driver may write it where the
+  record is kept. The question a note answers is the one that takes longest
+  later: who made this, and what breaks when it goes.
+- **`protect: true`** on a public record asks for the name's records to be
+  guarded against change and removal where they are kept, as far as that
+  place can. It is meant for the few records whose loss stops mail or a
+  website.
 - **What an ACME client writes is not stated.** TXT records at
   `_acme-challenge` names, and at the catalog's challenge targets in the
   challenge zone, come and go while a client proves a name. In the file a
@@ -110,7 +119,7 @@ internal:                              # zones only clients inside can resolve
 |---|---|---|
 | `zones` | – | `public`: zone => `{ mail }`. `internal`: zone => `{ provider, catalog }`; the services domain where the catalog has `site.dns`, and every internal zone of the file |
 | `addresses` | name | `{ a, aaaa, tofu }`: lists, `null` where the address has none of that family or its value is not known here; `tofu` lists the families the root supplies |
-| `records` | `<public\|internal>/<zone>/<name>/<TYPE>` | `{ horizon, zone, name, fqdn, type, values, to, ttl, source, detail }`. `name` is relative to the zone, `@` for the zone itself. `values` is `null` where the value is not known here: an instance name (`detail` names the peer it points at) or an address the root supplies (`to` names it). `source` is `catalog`, `records`, `mail` or `mail+records` |
+| `records` | `<public\|internal>/<zone>/<name>/<TYPE>` | `{ horizon, zone, name, fqdn, type, values, to, ttl, source, detail, note, protect }`. `name` is relative to the zone, `@` for the zone itself. `values` is `null` where the value is not known here: an instance name (`detail` names the peer it points at) or an address the root supplies (`to` names it). `source` is `catalog`, `records`, `mail` or `mail+records` |
 
 What comes from the catalog:
 
@@ -127,7 +136,7 @@ Each rule is a precondition on the output named, with its own message.
 |---|---|
 | `zones` | `schema` is 1; no unknown keys; `addresses`, `public`, `internal`, zones and records are maps; a zone is a domain name and a record name is relative, in lowercase; `mail` is `none`; internal zones need `site.dns` in the catalog; with challenge names in the catalog, the services domain and the challenge zone are declared public zones |
 | `addresses` | an address has `a`, `aaaa` or both; `a` is IPv4 and `aaaa` IPv6; `to` names a declared address; a declared address is used; the root gives exactly the addresses marked `tofu` |
-| `records` | a record has at least one value; `a` is IPv4 and `aaaa` IPv6; no `aaaa` ends in `::`; an `mx` is `<priority> <host>` with a full name; no TXT where an ACME client writes; a type under `other` is in capitals and none of the types with a field of their own; a `ttl` is stated for a type the record has, at least 60; no name and type twice; a name with a CNAME has no other record; a name the catalog derives gets no record from the file; a public record of the services domain does not have a name the catalog uses inside; `mail: none` and a stated MX, SPF or DMARC do not go together; a CNAME without a dot points at a name that exists in the zone; the address of a routed device is not stated a second time |
+| `records` | a record has at least one value; a `note` is one line of at most 255 characters; `a` is IPv4 and `aaaa` IPv6; no `aaaa` ends in `::`; an `mx` is `<priority> <host>` with a full name; no TXT where an ACME client writes; a type under `other` is in capitals and none of the types with a field of their own; a `ttl` is stated for a type the record has, at least 60; no name and type twice; a name with a CNAME has no other record; a name the catalog derives gets no record from the file; a public record of the services domain does not have a name the catalog uses inside; `mail: none` and a stated MX, SPF or DMARC do not go together; a CNAME without a dot points at a name that exists in the zone; the address of a routed device is not stated a second time |
 
 Every rule has a file in [`examples/dns/invalid/`](../../../examples/dns/invalid/)
 that must fail the plan with that rule's message and no other. The one rule
@@ -162,7 +171,66 @@ compared.
 A record whose value comes from OpenTofu is compared by name and type, and by
 value too when `--addresses` gives the root's addresses.
 [`bin/dns-listing-hetzner`](../../../bin/dns-listing-hetzner) makes a listing
-of public zones at Hetzner.
+of public zones at Hetzner; zones in several projects go into one call, each
+project's zones after the variable that holds its token
+(`--token-env MAIN example.org --token-env ACME acme.example.com`).
+
+Tokens of an ACME client are listed, not only counted. One at a challenge
+target of the catalog is where a client is at work. One at an
+`_acme-challenge` name that no challenge name of the catalog points at was
+left behind by an earlier setup, or belongs to a client the catalog does not
+know; nothing removes it, so look at it once.
+
+### Keeping watch
+
+A plan cannot see a record somebody makes by hand, so `audit` is the guard,
+and it only guards when it runs. Run it on a schedule, with a token that can
+only read:
+
+```yaml
+# .github/workflows/dns-audit.yml in the repository that owns the zones
+on:
+  schedule: [{ cron: "17 5 * * *" }]
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: opentofu/setup-opentofu@v2
+      - run: git clone --depth 1 --branch v0.3.0 https://github.com/Radiant-Garden/iac-kit.git kit
+      - run: |
+          kit/bin/dns-listing-hetzner --token-env MAIN example.org --token-env ACME acme.example.com > listing.json
+          kit/bin/dns audit listing.json
+        env:
+          MAIN: ${{ secrets.HCLOUD_TOKEN_READ }}
+          ACME: ${{ secrets.HCLOUD_ACME_TOKEN_READ }}
+```
+
+Hetzner gives out read-only tokens per project. Without `--addresses` the
+audit needs no state: records whose value OpenTofu supplies are then compared
+by name and type.
+
+## What the rules do not catch
+
+`bin/dns lint` warns about what the rules allow and is still likely a
+mistake. It never fails; a person decides.
+
+- an SPF record that ends in `?all`, `~all` or `+all`, or has no `all`;
+- a zone that takes mail and has no DMARC record;
+- DMARC reports that go to a domain which is no zone of the file (a
+  misspelled domain looks like this);
+- a CNAME, MX or SRV that points at a name of the file's own zones which has
+  no record, and an MX host without an address of its own;
+- a private address in a public zone;
+- a TTL under 300 seconds.
+
+`bin/dns probe` asks the network about what the file points at outside
+itself: every CNAME target, MX host and DMARC report domain that lies in none
+of the file's zones. A target that is gone is more than untidy: whoever
+registers it next answers under your name. With `--tls` it also asks every
+public name that points outside, or at a fixed address, whether it answers on
+443 with a certificate that is not its own. `probe` needs `dig` (and `curl`
+for `--tls`), depends on where it is run from, and is never part of a plan.
 
 ## Limits
 

@@ -1,0 +1,21 @@
+# A records file that breaks no rule and is still full of what `bin/dns lint`
+# warns about. Used by ci/check-dns.sh; next to the example catalog.
+schema: 1
+public:
+  example.org:
+    records:
+      "@":
+        a: 100.64.0.5                            # an address nobody outside can reach
+        mx: ["10 mail.example.org"]              # a host of this zone that has no record
+        txt: "v=spf1 +a +mx ?all"                # refuses nobody
+      shop: { cname: store.example.org }         # a name of this zone that has no record
+      erp: { cname: gone.example.net }           # outside the file: only `probe` can tell
+      old: { a: 203.0.113.9, ttl: { a: 60 } }    # asked again every minute
+  example.com:
+    records:
+      "@": { mx: ["10 mail.example.com"], txt: "v=spf1 mx ~all" }
+      mail: { cname: host.example.com }          # the MX host has no address of its own
+      host: { a: 203.0.113.20 }
+      _dmarc: { txt: "v=DMARC1; p=none; ruf=mailto:reports@example.net" }   # reports leave the file's zones
+  svc.example.org: {}
+  acme.example.com: { mail: none }

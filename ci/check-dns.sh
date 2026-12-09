@@ -12,6 +12,9 @@
 #     reader of the two files would expect;
 #   - `audit` finds no difference in the example listing and every kind of
 #     difference in a changed one;
+#   - `lint` warns about what the rules allow and is likely a mistake, `probe`
+#     asks the network (a stand-in here) about what the file points at, and
+#     `takeover` writes the moved blocks and the import list;
 #   - bin/dns-listing-hetzner turns the API's answer into a listing.
 #
 # Needs tofu, jq, column and check-jsonschema (CHECK_JSONSCHEMA overrides the
@@ -113,6 +116,9 @@ expect "list shows a derived challenge name" "wiki-svc-example-org.acme.example.
 expect "list says what an address from Tofu points to" "→ address web (from Tofu)" list example.org
 expect "list says an instance name points at its peer" "→ peer wiki-01-prod" list
 expect "show finds a routed device by its short name" "192.0.2.50  [catalog: routed device]" show printer
+expect "list shows the note of a record" "VPN gateway in the office, asked for by the network team" list example.org
+expect "show says which records are protected, and the note" "note: Scanner on the second floor" show scanner
+expect "show marks a protected record" "[records]  protected" show example.org
 expect "show finds a name by its full name" "v=DMARC1; p=quarantine" show _dmarc.example.org
 expect "show gives the TTL where one is stated" "(ttl 3600)" show example.org
 expect "mail: none gives the three records" "v=DMARC1; p=reject;" list acme.example.com
@@ -142,7 +148,8 @@ audit() { # audit <description> <status> <needle> <arguments...>
   fi
 }
 
-audit "audit: the listing matches; NS, SOA and a token of an ACME client are left out" 0 "audit: 27 records match (4 by name and type only), 0 differences, 1 zones without a listing, 1 ACME tokens left alone" audit "$listing"
+audit "audit: the listing matches; NS and SOA are left out, a token of an ACME client is shown and left alone" 0 "audit: 27 records match (4 by name and type only), 0 differences, 1 zones without a listing, 1 ACME tokens left alone" audit "$listing"
+audit "audit: a token at a challenge target is named as such" 0 "at a challenge target of the catalog" audit "$listing"
 audit "audit: with the root's addresses every value is compared" 0 "audit: 27 records match, 0 differences" --addresses "$examples/addresses.json" audit "$listing"
 audit "audit: a zone without a listing is named, and is no difference" 0 "internal/svc.example.org" audit "$listing"
 
@@ -165,12 +172,97 @@ audit "audit: names in values are compared without case and final dot" 0 "0 diff
 change '.public["example.org"] |= map(if .type == "SRV" then .values = ["10 5 5060 sip.example.net"] else . end)'
 audit "audit: under other, a name without its final dot is another name" 1 "code: 10 5 5060 sip.example.net.  zone: 10 5 5060 sip.example.net" audit "$tmp/listing.json"
 change '.public["example.org"] += [{name: "_acme-challenge.www", type: "TXT", ttl: null, values: ["Zm9v"]}]'
-audit "audit: a token at an _acme-challenge name is left alone" 0 "2 ACME tokens left alone" audit "$tmp/listing.json"
+audit "audit: a token no challenge name points at is left alone, and said to be that" 0 "2 ACME tokens left alone (1 not at a challenge target)" audit "$tmp/listing.json"
+audit "audit: and the table says where it is" 0 "no challenge name of the catalog points here" audit "$tmp/listing.json"
 change '.public["acme.example.com"] += [{name: "gone-svc-example-org", type: "TXT", ttl: null, values: ["Zm9v"]}]'
 audit "audit: a token for a name the catalog no longer has is reported" 1 "not in code" audit "$tmp/listing.json"
 echo '["not a listing"]' >"$tmp/listing.json"
 audit "audit: a file that is no listing is wrong use" 2 "is not a listing" audit "$tmp/listing.json"
 audit "audit: --json lists every record with its state" 0 '"state": "ok"' --json audit "$listing"
+
+# ── Lint ────────────────────────────────────────────────────────────────────
+weak() { "$dns" -c "$catalog" -f "$examples/lint/records.yml" "$@"; }
+if out=$(run lint 2>&1) && grep -qF "lint: 0 warnings" <<<"$out"; then
+  echo "ok   lint: nothing to say about the example, its challenge names included"
+else
+  fail "lint on the example: $out"
+fi
+out=$(weak lint 2>&1) && status=0 || status=$?
+[[ $status -eq 0 ]] && echo "ok   lint: warnings are no failure" || fail "lint gave status $status"
+for want in \
+  "the SPF record ends in ?all: anyone may send as this domain" \
+  "the SPF record ends in ~all: mail from others is marked, not refused" \
+  "the zone takes mail but has no DMARC record" \
+  "DMARC reports go to example.net, which is no zone of this file" \
+  "points at mail.example.org, which has no record in this file" \
+  "points at store.example.org, which has no record in this file" \
+  "points at mail.example.com, which has no address of its own" \
+  "a private address in a public zone: 100.64.0.5" \
+  "a TTL of 60 seconds" \
+  "lint: 9 warnings"; do
+  grep -qF -- "$want" <<<"$out" && echo "ok   lint: $want" || fail "lint does not say \"$want\": $out"
+done
+[[ $(weak --json lint | jq 'length') -eq 9 ]] && echo "ok   lint: --json lists the warnings" || fail "lint --json"
+
+# ── Probe ───────────────────────────────────────────────────────────────────
+# Stand-ins for dig and curl: one name is gone, one exists without an address,
+# one name answers on 443 with somebody else's certificate.
+mkdir "$tmp/net"
+cat >"$tmp/net/dig" <<'DIG'
+#!/usr/bin/env bash
+name=${*: -2:1}; type=${*: -1}
+case $name in
+  gone.example.net) echo ";; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 1" ;;
+  autodiscover.example.net) echo ";; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1" ;;
+  *) echo ";; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1"; printf '%s.\t300\tIN\t%s\tvalue\n' "$name" "$type" ;;
+esac
+DIG
+cat >"$tmp/net/curl" <<'CURL'
+#!/usr/bin/env bash
+case "$*" in *https://old.example.org/*) exit 60 ;; *https://erp.example.org/*) exit 7 ;; esac
+exit 0
+CURL
+chmod +x "$tmp/net/dig" "$tmp/net/curl"
+probe() { # probe <description> <status> <needle> <file> [option]
+  local what=$1 want=$2 needle=$3 file=$4 out status; shift 4
+  out=$(PATH="$tmp/net:$PATH" "$dns" -c "$catalog" -f "$file" probe "$@" 2>&1) && status=0 || status=$?
+  if [[ $status -eq $want ]] && grep -qF -- "$needle" <<<"$out"; then echo "ok   $what"; else fail "$what: status $status (want $want), \"$needle\" not in: $out"; fi
+}
+probe "probe: a name that is gone is found" 1 "gone.example.net does not exist" "$examples/lint/records.yml"
+probe "probe: a name that exists without an address is found" 1 "autodiscover.example.net exists but has no address" "$examples/records.yml"
+probe "probe: names inside the file's own zones are not asked" 1 "probe: 2 asked, 1 findings" "$examples/lint/records.yml"
+probe "probe: --tls finds a certificate that is not the name's" 1 "https://old.example.org answers with a certificate that is not for this name" "$examples/lint/records.yml" --tls
+probe "probe: no answer on 443 is no finding" 1 "probe: 6 asked, 2 findings" "$examples/lint/records.yml" --tls
+out=$(PATH="$tmp/net:$PATH" "$dns" -c "$catalog" -f "$examples/dns-off.yml" probe 2>&1) && status=0 || status=$?
+[[ $status -eq 0 ]] && grep -qF "probe: 0 asked, 0 findings" <<<"$out" && echo "ok   probe: nothing to ask is fine" || fail "probe with nothing to ask: status $status: $out"
+
+# ── Takeover ────────────────────────────────────────────────────────────────
+state="$examples/takeover/state.json"
+if out=$(run takeover --state "$state" --call example.org=dns_public "$listing" 2>&1); then
+  for want in \
+    'from = hcloud_zone_rrset.www_a' \
+    'to   = module.dns_public.hcloud_zone_rrset.this["www/A"]' \
+    'from = hcloud_zone_rrset.challenge["wiki"]' \
+    'to   = module.dns_svc_example_org.hcloud_zone_rrset.this["_acme-challenge.wiki/CNAME"]' \
+    'for_each = toset(["@/A","@/AAAA","@/CAA","@/MX","_dmarc/TXT","_sip._tcp/SRV","autodiscover/CNAME","selector1._domainkey/CNAME"])' \
+    'id       = module.dns_public.import_ids[each.key]' \
+    '# already in the call: 1 record set(s)' \
+    'OpenTofu destroys these unless the file states them: hcloud_zone_rrset.legacy' \
+    'given by id, not by name): hcloud_zone_rrset.by_id'; do
+    grep -qF -- "$want" <<<"$out" && echo "ok   takeover: $want" || fail "takeover does not print \"$want\": $out"
+  done
+  grep -qF "hcloud_server" <<<"$out" && fail "takeover names a resource that is no record set" || echo "ok   takeover: only record sets are read from the state"
+  grep -qF 'from = module.dns_public.hcloud_zone_rrset.this' <<<"$out" && fail "takeover moves a record set that is in the call already" || echo "ok   takeover: what is in the call already is not moved again"
+else
+  fail "takeover: $out"
+fi
+if out=$(run takeover --state - --call example.org=dns_public <"$state" 2>&1) && grep -qF "no listing given" <<<"$out" && ! grep -qF "import {" <<<"$out"; then
+  echo "ok   takeover: the state can come on standard input; without a listing nothing is imported"
+else
+  fail "takeover from standard input without a listing: $out"
+fi
+out=$(run takeover "$listing" 2>&1) && status=0 || status=$?
+[[ $status -eq 2 ]] && grep -qF "needs --state" <<<"$out" && echo "ok   takeover: no state is wrong use" || fail "takeover without --state: status $status: $out"
 
 # ── The listing from Hetzner ────────────────────────────────────────────────
 # A stand-in for curl: page 1 and page 2 of a zone, and the config it is given
@@ -217,6 +309,22 @@ else
 fi
 out=$(PATH="$tmp/bin:$PATH" env -u HCLOUD_TOKEN "$repo/bin/dns-listing-hetzner" example.org 2>&1) && status=0 || status=$?
 [[ $status -eq 2 ]] && grep -qF "HCLOUD_TOKEN is not set" <<<"$out" && echo "ok   a missing token is named" || fail "no token gave status $status: $out"
+# Two projects in one call: each zone is asked with the token of its variable.
+cat >"$tmp/bin/curl" <<CURL
+#!/usr/bin/env bash
+config=\$(cat)
+for a in "\$@"; do case \$a in */zones/*) zone=\${a#*/zones/}; zone=\${zone%%/*}; echo "\$zone \$config" >>"$tmp/asked" ;; esac; done
+cat "$tmp/p2.json"
+CURL
+if out=$(PATH="$tmp/bin:$PATH" env -u HCLOUD_TOKEN MAIN=token-main ACME=token-acme "$repo/bin/dns-listing-hetzner" --token-env MAIN example.org --token-env ACME acme.example.com) &&
+  [[ $(jq -c '.public | keys' <<<"$out") == '["acme.example.com","example.org"]' ]] &&
+  grep -q '^example.org .*token-main' "$tmp/asked" && grep -q '^acme.example.com .*token-acme' "$tmp/asked" && ! grep -q '^example.org .*token-acme' "$tmp/asked"; then
+  echo "ok   zones of two projects are listed in one call, each with its own token"
+else
+  fail "--token-env: $out $(cat "$tmp/asked" 2>/dev/null)"
+fi
+out=$(PATH="$tmp/bin:$PATH" env -u NOPE "$repo/bin/dns-listing-hetzner" --token-env NOPE example.org 2>&1) && status=0 || status=$?
+[[ $status -eq 2 ]] && grep -qF "NOPE is not set" <<<"$out" && echo "ok   the variable a missing token should be in is named" || fail "--token-env with an unset variable: status $status: $out"
 
 if ((failures)); then
   echo "$failures check(s) failed" >&2

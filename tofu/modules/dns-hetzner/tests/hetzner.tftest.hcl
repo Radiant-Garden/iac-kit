@@ -48,8 +48,16 @@ run "public_domain" {
     error_message = "TXT values are quoted, one record per value: ${jsonencode(hcloud_zone_rrset.this["@/TXT"].records)}"
   }
   assert {
-    condition     = alltrue([for r in hcloud_zone_rrset.this : r.change_protection == false])
-    error_message = "change protection is stated, so a plan does not show it as unknown"
+    condition     = jsonencode([for k, r in hcloud_zone_rrset.this : k if r.change_protection]) == jsonencode(["@/A", "@/AAAA", "@/CAA", "@/MX", "@/TXT"])
+    error_message = "change protection is on where the file says protect, and stated as off everywhere else: ${jsonencode({ for k, r in hcloud_zone_rrset.this : k => r.change_protection })}"
+  }
+  assert {
+    condition     = toset([for r in hcloud_zone_rrset.this["vpn/A"].records : r.comment]) == toset(["VPN gateway in the office, asked for by the network team"])
+    error_message = "the file's note is the comment of the record: ${jsonencode(hcloud_zone_rrset.this["vpn/A"].records)}"
+  }
+  assert {
+    condition     = alltrue([for r in hcloud_zone_rrset.this["www/A"].records : r.comment == null]) && length(hcloud_zone_rrset.this["www/A"].labels) == 0
+    error_message = "without a note there is no comment, and without labels none are set"
   }
   assert {
     condition     = hcloud_zone_rrset.this["@/TXT"].ttl == 3600 && hcloud_zone_rrset.this["www/A"].ttl == null
@@ -74,6 +82,21 @@ run "public_domain" {
   assert {
     condition     = output.import_ids["_dmarc/TXT"] == "example.org/_dmarc/TXT" && output.import_ids["@/MX"] == "example.org/@/MX"
     error_message = "import ids are <zone>/<name>/<type>: ${jsonencode(output.import_ids)}"
+  }
+}
+
+run "labels" {
+  command = plan
+
+  variables {
+    zone   = "example.org"
+    dns    = { zones = run.list.zones, records = run.list.records }
+    labels = { managed-by = "iac-kit" }
+  }
+
+  assert {
+    condition     = alltrue([for r in hcloud_zone_rrset.this : r.labels["managed-by"] == "iac-kit"])
+    error_message = "every record set of the call carries the labels"
   }
 }
 

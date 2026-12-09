@@ -16,14 +16,25 @@
 #   show <name>         everything about one name (short or full), across zones
 #   audit <listing...>  compare with listings of the real zones (JSON, see the
 #                       dns module's README; bin/dns-listing-hetzner makes one)
+#   lint                what the rules allow and is still likely a mistake: a
+#                       weak SPF, mail without DMARC, a private address in a
+#                       public zone, a name pointed at that has no record
+#   probe [--tls]       ask the network whether what the file points at
+#                       outside itself is still there (needs dig); --tls also
+#                       asks whether a name answers with a certificate that
+#                       is not its own (needs curl)
+#   takeover --state <file|-> [--call <zone>=<name>]... [listing...]
+#                       the moved blocks and the import list for taking zones
+#                       over with dns-hetzner; the state is `tofu show -json`
 #   json [jq filter]    the whole list as JSON, e.g. json '.records | keys'
 #
 # --addresses gives the addresses the records file marks `tofu`, as JSON
 # ({"web": {"a": ["203.0.113.5"]}}): a root's own output. Without it those
 # records say what they point to, and audit compares their name and type only.
 # --json prints the answer as JSON instead of text (for scripts and AI agents).
-# Exit status: 0 fine, 1 a rule is broken, a name is unknown or audit found a
-# difference, 2 wrong use or the files cannot be evaluated.
+# Exit status: 0 fine (lint's warnings included), 1 a rule is broken, a name
+# is unknown, or audit or probe found something, 2 wrong use or the files
+# cannot be evaluated.
 # Needs tofu (>= 1.11), jq and column.
 set -euo pipefail
 unset CDPATH
@@ -162,8 +173,8 @@ case $cmd in
     fi
     sel='[.records[] | select($a == "" or .zone == $a)]'
     if $json; then q "$sel"; else
-      q "$shown $sel[] | \"\(.zone)\t\(.horizon)\t\(.name)\t\(.type)\t\(shown)\t\(.source)\"" |
-        table $'ZONE\tWHERE\tNAME\tTYPE\tVALUE\tSTATED IN'
+      q "$shown $sel[] | \"\(.zone)\t\(.horizon)\t\(.name)\t\(.type)\t\(shown)\t\(.source)\t\(.note // \"-\")\"" |
+        table $'ZONE\tWHERE\tNAME\tTYPE\tVALUE\tSTATED IN\tNOTE'
     fi
     ;;
 
@@ -173,7 +184,8 @@ case $cmd in
     [[ $(q "$sel | length") -gt 0 ]] || not_found name
     if $json; then q "$sel"; else
       q "$shown $sel | group_by(.fqdn)[] | \"\(.[0].fqdn)\",
-         (.[] | \"  \(.horizon)  \(.type)  \(shown)\" + (if .ttl then \"  (ttl \(.ttl))\" else \"\" end) + \"  [\(.source)\" + (if .detail != \"\" then \": \(.detail)\" else \"\" end) + \"]\")"
+         (.[] | \"  \(.horizon)  \(.type)  \(shown)\" + (if .ttl then \"  (ttl \(.ttl))\" else \"\" end) + \"  [\(.source)\" + (if .detail != \"\" then \": \(.detail)\" else \"\" end) + \"]\" + (if .protect then \"  protected\" else \"\" end)),
+         (map(.note // empty) | unique[] | \"  note: \(.)\")"
     fi
     ;;
 
@@ -209,8 +221,10 @@ case $cmd in
             | (($code | keys) + ($real | keys) | unique)[] | . as $k | $code[$k] as $c | $real[$k] as $r
             | {zone: $z, name: ($c.name // $r.name), type: ($c.type // $r.type)}
               + (if $r == null then {state: "not in the zone", note: "stated in \($c.source)"}
-                 elif $c == null and $r.type == "TXT" and (($r.name | test("^_acme-challenge(\\.|$)")) or (($r | fqdn($zone)) as $f | $targets | index($f)))
-                   then {state: "acme token", note: "written by an ACME client; not compared"}
+                 elif $c == null and $r.type == "TXT" and (($r | fqdn($zone)) as $f | $targets | index($f))
+                   then {state: "acme token", note: "at a challenge target of the catalog; an ACME client writes and removes it"}
+                 elif $c == null and $r.type == "TXT" and ($r.name | test("^_acme-challenge(\\.|$)"))
+                   then {state: "acme token", note: "no challenge name of the catalog points here: left behind, or of a client the catalog does not know"}
                  elif $c == null then {state: "not in code", note: ($r.values | join(" | "))}
                  elif $c.values == null then {state: "ok", note: "value not compared: \(if $c.to then "address \($c.to) from Tofu" else $c.detail end)"}
                  elif ($c.values | nvals($c.type)) != (($r.values // []) | nvals($c.type)) then {state: "differs", note: "code: \($c.values | join(" | "))  zone: \($r.values | join(" | "))"}
@@ -221,13 +235,211 @@ case $cmd in
     if $json; then jq . <<<"$result"; else
       # column drops empty cells, so an empty one is shown as a dash.
       jq -r 'def cell: if . == "" then "-" else . end;
-        .[] | select(.state | IN("ok", "acme token") | not) | "\(.zone)\t\(.name | cell)\t\(.type | cell)\t\(.state)\t\(.note | cell)"' <<<"$result" | table $'ZONE\tNAME\tTYPE\tSTATE\tNOTE'
+        .[] | select(.state != "ok") | "\(.zone)\t\(.name | cell)\t\(.type | cell)\t\(.state)\t\(.note | cell)"' <<<"$result" | table $'ZONE\tNAME\tTYPE\tSTATE\tNOTE'
       jq -r '([.[] | select(.state == "ok" and (.note | startswith("value not compared")))] | length) as $by_name
         | "audit: \([.[] | select(.state == "ok")] | length) records match" + (if $by_name > 0 then " (\($by_name) by name and type only)" else "" end)
           + ", \([.[] | select(.state | IN("ok", "no listing", "acme token") | not)] | length) differences, \([.[] | select(.state == "no listing")] | length) zones without a listing"
-          + (([.[] | select(.state == "acme token")] | length) as $n | if $n > 0 then ", \($n) ACME tokens left alone" else "" end)' <<<"$result"
+          + (([.[] | select(.state == "acme token")] | length) as $n | ([.[] | select(.state == "acme token" and (.note | startswith("no challenge")))] | length) as $stray
+             | if $n > 0 then ", \($n) ACME tokens left alone" + (if $stray > 0 then " (\($stray) not at a challenge target)" else "" end) else "" end)' <<<"$result"
     fi
     ((findings == 0)) || exit 1
+    ;;
+
+  lint)
+    # Warnings: allowed by the rules, and still likely a mistake. Never a
+    # failure; a person decides.
+    result=$(jq '
+      def cell: if . == "" then "-" else . end;
+      # The qualifier of the all at the end of an SPF value: "-", "~", "?", "+", "" (a bare all), or null without one.
+      def spf_all: ascii_downcase | [scan("(?:^|\\s)([-+?~]?)all\\s*$")] | if length == 0 then null else .[0][0] end;
+      def private4: (split(".") | map(tonumber? // -1)) as [$a, $b] |
+        $a == 10 or ($a == 172 and $b >= 16 and $b <= 31) or ($a == 192 and $b == 168) or $a == 127 or ($a == 169 and $b == 254) or ($a == 100 and $b >= 64 and $b <= 127);
+      def private6: ascii_downcase | test("^(f[cd][0-9a-f]{2}:|fe[89ab][0-9a-f]:|::1$)");
+      def host: ascii_downcase | sub("\\.$"; "");
+      . as $m
+      | [$m.records[]] as $all
+      | ($m.zones | to_entries | map({key, value: (.value | keys)}) | from_entries) as $zones
+      # The record sets a full name has in this file, in one horizon: null when the name lies in none of its zones.
+      | def sets_of($h; $n): ([$zones[$h][] | . as $zone | select($zone == $n or ($n | endswith("." + $zone)))] | sort_by(length) | last) as $z
+          | if $z == null then null else [$all[] | select(.horizon == $h and .fqdn == $n)] end;
+      [ $all[] | . as $r | ("\(.horizon)/\(.zone)") as $z | (
+          # SPF that refuses nobody
+          (select(.horizon == "public" and .type == "TXT" and .values != null) | .values[] | select(ascii_downcase | startswith("v=spf1")) | spf_all
+            | if . == null then "the SPF record has no all at its end, so it says nothing about other senders"
+              elif . == "?" then "the SPF record ends in ?all: anyone may send as this domain"
+              elif . == "+" or . == "" then "the SPF record ends in +all: anyone may send as this domain"
+              elif . == "~" then "the SPF record ends in ~all: mail from others is marked, not refused"
+              else empty end),
+          # mail without DMARC
+          (select(.horizon == "public" and .type == "MX" and .name == "@" and .values != null and (.values != ["0 ."]))
+            | select([$all[] | select(.horizon == "public" and .zone == $r.zone and .name == "_dmarc" and .type == "TXT")] | length == 0)
+            | "the zone takes mail but has no DMARC record"),
+          # DMARC reports to somewhere else
+          (select(.horizon == "public" and .name == "_dmarc" and .type == "TXT" and .values != null) | .values[]
+            | [scan("mailto:[^@,;\\s]+@([^,;!\\s]+)")[0] | host] | unique[]
+            | select(sets_of("public"; .) == null)
+            | "DMARC reports go to \(.), which is no zone of this file: check the spelling (bin/dns probe asks whether it exists)"),
+          # a name of our own that is pointed at and has nothing (a challenge
+          # name points at where an ACME client writes at run time)
+          (select(.source != "catalog" and .values != null and (.type | IN("CNAME", "MX", "SRV"))) | .type as $t | .values[] | select(. != "0 .")
+            | (if $t == "CNAME" then . else (split(" ") | last) end | host) as $target
+            | sets_of($r.horizon; $target) as $sets
+            | select($sets != null)
+            | if ($sets | length) == 0 then "points at \($target), which has no record in this file"
+              elif $t != "CNAME" and ([$sets[] | select(.type | IN("A", "AAAA"))] | length) == 0 then "points at \($target), which has no address of its own"
+              else empty end),
+          # addresses nobody outside can reach
+          (select(.horizon == "public" and .values != null and ((.type == "A" and any(.values[]; private4)) or (.type == "AAAA" and any(.values[]; private6))))
+            | "a private address in a public zone: \($r.values | join(", "))"),
+          # a TTL that makes every resolver ask again at once
+          (select(.ttl != null and .ttl < 300) | "a TTL of \(.ttl) seconds")
+        ) as $w | {zone: $z, name: $r.name, type: $r.type, warning: $w} ]' <<<"$model")
+    if $json; then jq . <<<"$result"; else
+      jq -r '.[] | "\(.zone)\t\(.name)\t\(.type)\t\(.warning)"' <<<"$result" | table $'ZONE\tNAME\tTYPE\tWARNING'
+      jq -r '"lint: \(length) warnings"' <<<"$result"
+    fi
+    ;;
+
+  probe)
+    # Asks the network about what the file points at outside itself. What
+    # the answer is depends on where it is asked from; never part of a plan.
+    tls=false
+    for o in "$@"; do
+      case $o in
+        --tls) tls=true ;;
+        *) echo "dns probe: unknown option $o" >&2; exit 2 ;;
+      esac
+    done
+    command -v dig >/dev/null || { echo "dns probe: needs dig" >&2; exit 2; }
+    if $tls; then command -v curl >/dev/null || { echo "dns probe: --tls needs curl" >&2; exit 2; }; fi
+    # What to ask: every name outside the file's public zones that a public
+    # record points at, and with --tls every public name that does not point
+    # at an address of the root.
+    jq -r '
+      def host: ascii_downcase | sub("\\.$"; "");
+      . as $m | ($m.zones["public"] | keys) as $zones
+      | def outside: . as $n | [$zones[] | . as $zone | select($zone == $n or ($n | endswith("." + $zone)))] | length == 0;
+      [$m.records[] | select(.horizon == "public" and .values != null)] as $recs
+      | ($recs[] | . as $r | (
+          (select(.type == "CNAME") | .values[] | host | select(outside) | ["resolve", "address", .]),
+          (select(.type == "MX") | .values[] | select(. != "0 .") | split(" ") | last | host | select(outside) | ["resolve", "address", .]),
+          (select(.name == "_dmarc" and .type == "TXT") | .values[] | [scan("mailto:[^@,;\\s]+@([^,;!\\s]+)")[0] | host] | unique[] | select(outside) | ["resolve", "mail", .])
+        ) | [.[0], "public/\($r.zone)", $r.name, $r.type, .[1], .[2]] | @tsv),
+        ($recs[] | select((.type == "CNAME" and (.values[0] | host | outside)) or (.type == "A" and .to == null)) | ["tls", "public/\(.zone)", .name, .type, "-", .fqdn] | @tsv)' <<<"$model" | sort -u >"$work/asks"
+    ask() { # ask <name> <type>: prints exists, nxdomain, empty or unknown
+      local out
+      out=$(dig +time=3 +tries=1 +noall +comments +answer "$1" "$2" 2>/dev/null) || { echo unknown; return; }
+      if grep -q 'status: NXDOMAIN' <<<"$out"; then echo nxdomain
+      elif grep -q 'status: NOERROR' <<<"$out"; then
+        if grep -Eq "[[:space:]]IN[[:space:]]+($2|CNAME)[[:space:]]" <<<"$out"; then echo exists; else echo empty; fi
+      else echo unknown; fi
+    }
+    : >"$work/found"
+    # read takes a run of tabs as one, so no field of a line is empty.
+    while IFS=$'\t' read -r what zone name type kind target; do
+      case $what in
+        resolve)
+          if [[ $kind == mail ]]; then first=$(ask "$target" MX); else first=$(ask "$target" A); fi
+          case $first in
+            exists) continue ;;
+            nxdomain) printf '%s\t%s\t%s\t%s\n' "$zone" "$name" "$type" "$target does not exist" >>"$work/found"; continue ;;
+          esac
+          second=$(ask "$target" "$([[ $kind == mail ]] && echo A || echo AAAA)")
+          case "$first/$second" in
+            */exists) ;;
+            */nxdomain) printf '%s\t%s\t%s\t%s\n' "$zone" "$name" "$type" "$target does not exist" >>"$work/found" ;;
+            empty/empty) printf '%s\t%s\t%s\t%s\n' "$zone" "$name" "$type" "$target exists but has $([[ $kind == mail ]] && echo "neither a mail server nor an address" || echo "no address")" >>"$work/found" ;;
+            *) printf '%s\t%s\t%s\t%s\n' "$zone" "$name" "$type" "$target: the resolver gave no answer" >>"$work/found" ;;
+          esac
+          ;;
+        tls)
+          $tls || continue
+          # 60 and 51: the certificate is not for this name, or not trusted.
+          # No answer on 443 says nothing; not every name serves HTTPS.
+          status=0
+          curl --silent --output /dev/null --max-time 5 "https://$target/" 2>/dev/null || status=$?
+          if [[ $status -eq 60 || $status -eq 51 ]]; then
+            printf '%s\t%s\t%s\t%s\n' "$zone" "$name" "$type" "https://$target answers with a certificate that is not for this name" >>"$work/found"
+          fi
+          ;;
+      esac
+    done <"$work/asks"
+    asked=$(grep -c "^resolve" "$work/asks" || true)
+    $tls && asked=$((asked + $(grep -c "^tls" "$work/asks" || true)))
+    if $json; then
+      jq -Rn '[inputs | split("\t") | {zone: .[0], name: .[1], type: .[2], finding: .[3]}]' "$work/found"
+    else
+      table $'ZONE\tNAME\tTYPE\tFINDING' <"$work/found"
+      echo "probe: $asked asked, $(grep -c . "$work/found" || true) findings"
+    fi
+    [[ ! -s $work/found ]] || exit 1
+    ;;
+
+  takeover)
+    # The moved blocks and the import list for taking zones over with
+    # dns-hetzner, from what the state manages today and what the zones hold.
+    state=
+    calls='{}'
+    listings=()
+    while (($#)); do
+      case $1 in
+        --state) need_value "$@"; state=$2; shift 2 ;;
+        --call)
+          need_value "$@"
+          [[ $2 == *=* ]] || { echo "dns takeover: --call takes <zone>=<module call>" >&2; exit 2; }
+          calls=$(jq -c --arg z "${2%%=*}" --arg c "${2#*=}" '. + {($z): $c}' <<<"$calls"); shift 2 ;;
+        -*) echo "dns takeover: unknown option $1" >&2; exit 2 ;;
+        *) listings+=("$1"); shift ;;
+      esac
+    done
+    [[ -n $state ]] || { echo "dns takeover: needs --state <file|-> (the output of tofu show -json)" >&2; exit 2; }
+    [[ $state == - || -f $state ]] || { echo "dns takeover: $state not found" >&2; exit 2; }
+    # Only the record sets are kept; everything else in a state stays where it is.
+    if ! jq -c '[.. | objects | select(.type? == "hcloud_zone_rrset" and .mode? == "managed" and has("address") and (.values | type == "object"))
+                 | {address, zone: (.values.zone | tostring), name: .values.name, type: .values.type}]' \
+      $([[ $state == - ]] || printf '%s' "$state") >"$work/rrsets.json" 2>/dev/null; then
+      echo "dns takeover: the state is not JSON (use tofu show -json)" >&2
+      exit 2
+    fi
+    listing='{}'
+    if ((${#listings[@]})); then
+      for l in "${listings[@]}"; do
+        [[ -f $l ]] || { echo "dns takeover: $l not found" >&2; exit 2; }
+      done
+      listing=$(jq -s 'reduce .[] as $l ({}; . * $l)' "${listings[@]}")
+    fi
+    result=$(jq --argjson listing "$listing" --argjson calls "$calls" --slurpfile state "$work/rrsets.json" '
+      . as $m | $state[0] as $state
+      | [ $m.zones["public"] | keys[] | . as $zone
+          | ($calls[$zone] // ("dns_" + ($zone | gsub("[^a-z0-9]"; "_")))) as $call
+          | ("module.\($call).hcloud_zone_rrset.this[") as $inside
+          | ([$m.records[] | select(.horizon == "public" and .zone == $zone) | "\(.name)/\(.type)"]) as $want
+          | ([$state[] | select(.zone == $zone) | {key: "\(.name)/\(.type)", value: .address}] | from_entries) as $have
+          | ($listing["public"][$zone]) as $held
+          | ([($held // [])[] | "\(.name)/\(.type)"]) as $in_zone
+          | {zone: $zone, call: $call, listed: ($held != null),
+             moved: [$want[] | . as $k | select($have[$k] != null and ($have[$k] | startswith($inside) | not)) | {from: $have[$k], to: "\($inside)\($k | tojson)]"}],
+             done: [$want[] | . as $k | select($have[$k] != null and ($have[$k] | startswith($inside)))],
+             import: [$want[] | . as $k | select($have[$k] == null and ($in_zone | index($k)))],
+             create: [$want[] | . as $k | select($have[$k] == null and ($in_zone | index($k) | not))],
+             destroy: [$have | to_entries[] | select(.key as $k | $want | index($k) | not) | .value]}
+        ] as $zones
+      | {zones: $zones,
+         unmatched: [$state[] | select(.zone as $z | $m.zones["public"] | has($z) | not) | .address]}' <<<"$model")
+    if $json; then jq . <<<"$result"; else
+      jq -r '
+        (.zones[] |
+          "# \(.zone): module \"\(.call)\"" + (if .listed then "" else "  (no listing given: what is in the zone and not in the state cannot be told from what is new)" end),
+          (.moved[] | "moved {\n  from = \(.from)\n  to   = \(.to)\n}"),
+          (if (.import | length) > 0 then
+             "import {\n  for_each = toset(\(.import | tojson))\n  to       = module.\(.call).hcloud_zone_rrset.this[each.key]\n  id       = module.\(.call).import_ids[each.key]\n}"
+           else empty end),
+          (if (.done | length) > 0 then "# already in the call: \(.done | length) record set(s)" else empty end),
+          (if (.create | length) > 0 then "# in the file and \(if .listed then "not in the zone" else "not in the state" end): the apply creates \(.create | join(", "))" else empty end),
+          (if (.destroy | length) > 0 then "# in the state and not in the file: OpenTofu destroys these unless the file states them: \(.destroy | join(", "))" else empty end),
+          ""),
+        (if (.unmatched | length) > 0 then "# record sets in the state whose zone is no public zone of the file (or is given by id, not by name): \(.unmatched | join(", "))" else empty end)' <<<"$result"
+    fi
     ;;
 
   json)

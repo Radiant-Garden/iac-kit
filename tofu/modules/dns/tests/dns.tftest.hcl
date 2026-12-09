@@ -369,6 +369,17 @@ run "addresses_from_the_root_network" {
   expect_failures = [output.records]
 }
 
+run "invalid_note_lines" {
+  command = plan
+
+  variables {
+    records = yamldecode(file("../../../examples/dns/invalid/note-lines.yml"))
+    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
+  }
+
+  expect_failures = [output.records]
+}
+
 # The same module with another catalog. It comes after every run that reads
 # run.catalog: tofu test keeps one state per module source, so from here on
 # only this run's outputs can be read.

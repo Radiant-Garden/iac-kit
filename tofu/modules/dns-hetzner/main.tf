@@ -48,10 +48,13 @@ resource "hcloud_zone_rrset" "this" {
   type = each.value.type
   ttl  = each.value.ttl
 
-  records = [for v in local.written[each.key] : { value = v }]
+  # The file's note for the name goes along as the comment of each record.
+  records = [for v in local.written[each.key] : { value = v, comment = try(each.value.note, null) }]
 
-  # Stated, so that a plan shows it as known. Left to the provider it reads
-  # "known after apply" on every record set that changes, next to the change
-  # that matters.
-  change_protection = false
+  labels = length(var.labels) > 0 ? var.labels : null
+
+  # Always stated, so that a plan shows it as known. Left to the provider it
+  # reads "known after apply" on every record set that changes, next to the
+  # change that matters. On where the file says `protect: true`.
+  change_protection = try(each.value.protect, false)
 }

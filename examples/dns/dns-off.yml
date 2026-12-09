@@ -1,0 +1,9 @@
+# A records file with nothing that points outside itself. Used by
+# ci/check-dns.sh.
+schema: 1
+public:
+  example.org:
+    records:
+      www: { a: 203.0.113.10 }
+  svc.example.org: {}
+  acme.example.com: { mail: none }
