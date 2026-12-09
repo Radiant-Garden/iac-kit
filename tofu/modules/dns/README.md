@@ -115,9 +115,13 @@ internal:                              # zones only clients inside can resolve
   challenge zone, come and go while a client proves a name. In the file a
   driver would hold an old token in place and work against the client, so the
   module refuses them and `audit` leaves them alone.
-- **`mail: none`** on a public zone gives the three records of a domain that
-  sends and receives no mail: a null MX, SPF `-all` and DMARC `reject`. Any
-  other mail setup is stated record by record.
+- **`mail: none`** on a public zone gives the four records of a domain that
+  sends and receives no mail: a null MX (mail to it is refused at once), SPF
+  `-all` (no server sends as it), DMARC `reject` for the domain and its
+  subdomains with strict alignment, and an empty DKIM key under every
+  selector (a signature in its name fails). Any other mail setup is stated
+  record by record. Before a zone is set to it, find out whether a mailbox
+  or a forward still lives there.
 
 ## Outputs
 

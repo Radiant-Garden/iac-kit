@@ -105,7 +105,7 @@
       "additionalProperties": false,
       "properties": {
         "mail": {
-          "description": "`none`: the domain sends and receives no mail (null MX, SPF -all, DMARC reject). Any other mail setup is stated record by record.",
+          "description": "`none`: the domain sends and receives no mail (null MX, SPF -all, DMARC reject for it and its subdomains, an empty DKIM key under every selector). Any other mail setup is stated record by record.",
           "const": "none"
         },
         "records": {

@@ -1,5 +1,5 @@
 # expect-output: records
-# expect-error: mail: none already states the zone's MX, SPF and DMARC: public.acme.example.com.records.@.mx
+# expect-error: mail: none already states the zone's MX, SPF, DMARC and DKIM records: public.acme.example.com.records.@.mx
 # schema: valid
 schema: 1
 public:

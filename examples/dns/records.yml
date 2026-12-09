@@ -37,7 +37,7 @@ public:
       _sip._tcp: { other: { SRV: ["10 5 5060 sip.example.net."] } }   # as a zone file has it
   svc.example.org: {}                  # the services domain: holds the challenge names
   acme.example.com:
-    mail: none                         # no mail: null MX, SPF -all, DMARC reject
+    mail: none                         # no mail: null MX, SPF -all, DMARC reject, no DKIM key
 
 # Zones only clients inside can resolve, written by site.dns.provider of the
 # catalog. The services domain is one already; these records stand next to

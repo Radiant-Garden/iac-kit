@@ -127,16 +127,20 @@ run "challenge_zone" {
   }
 
   assert {
-    condition     = jsonencode(keys(hcloud_zone_rrset.this)) == jsonencode(["@/MX", "@/TXT", "_dmarc/TXT"])
-    error_message = "mail: none gives three record sets: ${jsonencode(keys(hcloud_zone_rrset.this))}"
+    condition     = jsonencode(keys(hcloud_zone_rrset.this)) == jsonencode(["*._domainkey/TXT", "@/MX", "@/TXT", "_dmarc/TXT"])
+    error_message = "mail: none gives four record sets: ${jsonencode(keys(hcloud_zone_rrset.this))}"
   }
   assert {
     condition     = toset([for r in hcloud_zone_rrset.this["@/MX"].records : r.value]) == toset(["0 ."])
     error_message = "the null MX keeps its single dot"
   }
   assert {
-    condition     = toset([for r in hcloud_zone_rrset.this["_dmarc/TXT"].records : r.value]) == toset(["\"v=DMARC1; p=reject;\""])
+    condition     = toset([for r in hcloud_zone_rrset.this["_dmarc/TXT"].records : r.value]) == toset(["\"v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s\""])
     error_message = "the DMARC record is quoted"
+  }
+  assert {
+    condition     = toset([for r in hcloud_zone_rrset.this["*._domainkey/TXT"].records : r.value]) == toset(["\"v=DKIM1; p=\""]) && hcloud_zone_rrset.this["*._domainkey/TXT"].name == "*._domainkey"
+    error_message = "the empty DKIM key stands under every selector"
   }
 }
 

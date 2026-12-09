@@ -17,7 +17,7 @@ run "plan" {
   command = plan
 
   assert {
-    condition     = length(module.dns_public.import_ids) == 12 && length(module.dns_services.import_ids) == 12 && length(module.dns_challenge.import_ids) == 3
+    condition     = length(module.dns_public.import_ids) == 12 && length(module.dns_services.import_ids) == 12 && length(module.dns_challenge.import_ids) == 4
     error_message = "each call writes its own zone: ${jsonencode([keys(module.dns_public.import_ids), keys(module.dns_services.import_ids), keys(module.dns_challenge.import_ids)])}"
   }
   assert {

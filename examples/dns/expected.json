@@ -300,6 +300,22 @@
       ],
       "zone": "svc.example.org"
     },
+    "public/acme.example.com/*._domainkey/TXT": {
+      "detail": "no mail",
+      "fqdn": "*._domainkey.acme.example.com",
+      "horizon": "public",
+      "name": "*._domainkey",
+      "note": null,
+      "protect": false,
+      "source": "mail",
+      "to": null,
+      "ttl": null,
+      "type": "TXT",
+      "values": [
+        "v=DKIM1; p="
+      ],
+      "zone": "acme.example.com"
+    },
     "public/acme.example.com/@/MX": {
       "detail": "no mail",
       "fqdn": "acme.example.com",
@@ -344,7 +360,7 @@
       "ttl": null,
       "type": "TXT",
       "values": [
-        "v=DMARC1; p=reject;"
+        "v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s"
       ],
       "zone": "acme.example.com"
     },

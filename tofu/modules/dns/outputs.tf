@@ -116,7 +116,7 @@ output "records" {
   }
   precondition {
     condition     = length(local.rule_mail_contradictions) == 0
-    error_message = "DNS: mail: none already states the zone's MX, SPF and DMARC: ${join(", ", local.rule_mail_contradictions)}."
+    error_message = "DNS: mail: none already states the zone's MX, SPF, DMARC and DKIM records: ${join(", ", local.rule_mail_contradictions)}."
   }
   precondition {
     condition     = length(local.rule_cname_targets) == 0
