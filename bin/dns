@@ -325,8 +325,12 @@ case $cmd in
     #            domain of a DMARC report address).
     #   connect  with --connect, what a public name points at when that is
     #            outside the root: the target of a CNAME, or a fixed address.
+    #            Not a private address: it answers nobody from outside, and
+    #            lint has said so.
     jq -r '
       def host: ascii_downcase | sub("\\.$"; "");
+      def private4: (split(".") | map(tonumber? // -1)) as [$a, $b] |
+        $a == 10 or ($a == 172 and $b >= 16 and $b <= 31) or ($a == 192 and $b == 168) or $a == 127 or ($a == 169 and $b == 254) or ($a == 100 and $b >= 64 and $b <= 127);
       . as $m | ($m.zones["public"] | keys) as $zones
       | def outside: . as $n | [$zones[] | . as $zone | select($zone == $n or ($n | endswith("." + $zone)))] | length == 0;
       [$m.records[] | select(.horizon == "public" and .values != null)] as $recs
@@ -337,7 +341,7 @@ case $cmd in
         ) | [.[0], "public/\($r.zone)", $r.name, $r.type, .[1], .[2]] | @tsv),
         ($recs[] | select(.name | test("(^|\\.)_") | not) | (
           (select(.type == "CNAME") | .values[0] | host | select(outside)),
-          (select(.type == "A" and .to == null) | .values[0])
+          (select(.type == "A" and .to == null) | .values[0] | select(private4 | not))
         ) as $target | ["connect", "public/\(.zone)", .name, .type, .fqdn, $target] | @tsv)' <<<"$model" | sort -u >"$work/asks"
     ask() { # ask <name> <type>: prints exists, nodata, nxdomain or unknown
       local out

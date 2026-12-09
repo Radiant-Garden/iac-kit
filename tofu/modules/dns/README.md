@@ -239,7 +239,7 @@ registers it next answers under your name.
 
 With `--connect` it also connects to what every public name points at when
 that is outside the root: the target of a CNAME, or an address stated in the
-file. It asks the target as if it were the name, so what is tested is what
+file (not a private one; `lint` reports those). It asks the target as if it were the name, so what is tested is what
 the file says, also when the public zone says something else or nothing yet.
 
 - A certificate that is not for the name is a **finding**: something else

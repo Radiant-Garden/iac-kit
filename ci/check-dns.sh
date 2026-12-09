@@ -225,7 +225,7 @@ cat >"$tmp/net/curl" <<CURL
 echo "\$*" >>"$tmp/curl-args"
 case "\$*" in
   *old.example.org:443:*) exit 60 ;;
-  *//example.org/*) exit 7 ;;
+  *//host.example.com/*) exit 7 ;;
   *erp.example.org*) exit 6 ;;
 esac
 exit 0
@@ -242,8 +242,9 @@ probe "probe: names inside the file's own zones are not asked" 1 "probe: 2 asked
 out=$(PATH="$tmp/net:$PATH" run probe 2>&1) || true
 grep -qF "selector1" <<<"$out" && fail "probe expects an address behind a DKIM CNAME: $out" || echo "ok   probe: the target of a CNAME at an _underscore name needs no address"
 probe "probe: --connect finds a certificate that is not the name's" 1 "203.0.113.9 answers https://old.example.org with a certificate that is not for this name" "$examples/lint/records.yml" --connect
-probe "probe: no answer on 443 and 80 is a hint, not a finding" 1 "probe: 6 asked, 2 findings, 1 hints" "$examples/lint/records.yml" --connect
+probe "probe: no answer on 443 and 80 is a hint, not a finding" 1 "probe: 5 asked, 2 findings, 1 hints" "$examples/lint/records.yml" --connect
 probe "probe: the hint says what it cannot know" 1 "a service on another port looks the same" "$examples/lint/records.yml" --connect
+grep -qF "100.64.0.5" "$tmp/curl-args" && fail "probe connects to a private address: $(cat "$tmp/curl-args")" || echo "ok   probe: a private address is not connected to"
 grep -qF -- "--connect-to old.example.org:443:203.0.113.9:443 https://old.example.org/" "$tmp/curl-args" && echo "ok   probe: what is asked is the address the file states, under the name" || fail "probe does not ask the address the file states: $(cat "$tmp/curl-args")"
 out=$(PATH="$tmp/net:$PATH" "$dns" -c "$catalog" -f "$examples/dns-off.yml" probe 2>&1) && status=0 || status=$?
 [[ $status -eq 0 ]] && grep -qF "probe: 0 asked, 0 findings" <<<"$out" && echo "ok   probe: nothing to ask is fine" || fail "probe with nothing to ask: status $status: $out"
