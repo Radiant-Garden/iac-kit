@@ -285,6 +285,17 @@
               }
             ]
           }
+        },
+        "note": {
+          "description": "Why this record exists, in one line. Shown by bin/dns; a driver may write it where the record is kept.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^\\S[^\\n\\r]*$"
+        },
+        "protect": {
+          "description": "Guard this name's records against change and removal where they are kept, as far as that place can. To change a guarded record, lift the guard first.",
+          "type": "boolean"
         }
       }
     },
@@ -347,6 +358,13 @@
             "type": "integer",
             "minimum": 60
           }
+        },
+        "note": {
+          "description": "Why this record exists, in one line. Shown by bin/dns; a driver may write it where the record is kept.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^\\S[^\\n\\r]*$"
         }
       }
     }

@@ -63,7 +63,7 @@ output "addresses" {
 }
 
 output "records" {
-  description = "Every record set by <public|internal>/<zone>/<name>/<type>: { horizon, zone, name, fqdn, type, values, to, ttl, source, detail }. `values` is null where the value is not known here: an instance name (it points at its peer) or an address the root supplies (`to` names it). `source` is catalog, records, mail, or mail+records."
+  description = "Every record set by <public|internal>/<zone>/<name>/<type>: { horizon, zone, name, fqdn, type, values, to, ttl, source, detail }. `values` is null where the value is not known here: an instance name (it points at its peer) or an address the root supplies (`to` names it). `source` is catalog, records, mail, or mail+records. `note` is the file's note for the name (null without one), `protect` whether the file asks for the record to be guarded where it is kept."
   value       = local.records
 
   precondition {
@@ -89,6 +89,10 @@ output "records" {
   precondition {
     condition     = length(local.rule_bad_other_types) == 0
     error_message = "DNS: a type under `other` is written in capitals and is none of the types that have a field of their own, nor NS or SOA of the zone itself: ${join(", ", local.rule_bad_other_types)}."
+  }
+  precondition {
+    condition     = length(local.rule_bad_notes) == 0
+    error_message = "DNS: a note is one line of at most 255 characters: ${join(", ", local.rule_bad_notes)}."
   }
   precondition {
     condition     = length(local.rule_bad_ttls) == 0

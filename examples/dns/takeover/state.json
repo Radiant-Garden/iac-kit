@@ -1,0 +1,25 @@
+{
+  "format_version": "1.0",
+  "values": {
+    "root_module": {
+      "resources": [
+        { "address": "hcloud_server.web", "mode": "managed", "type": "hcloud_server", "name": "web", "values": { "name": "web", "type": "A" } },
+        { "address": "hcloud_zone_rrset.www_a", "mode": "managed", "type": "hcloud_zone_rrset", "name": "www_a", "values": { "zone": "example.org", "name": "www", "type": "A" } },
+        { "address": "hcloud_zone_rrset.www_aaaa", "mode": "managed", "type": "hcloud_zone_rrset", "name": "www_aaaa", "values": { "zone": "example.org", "name": "www", "type": "AAAA" } },
+        { "address": "hcloud_zone_rrset.apex_txt", "mode": "managed", "type": "hcloud_zone_rrset", "name": "apex_txt", "values": { "zone": "example.org", "name": "@", "type": "TXT" } },
+        { "address": "hcloud_zone_rrset.legacy", "mode": "managed", "type": "hcloud_zone_rrset", "name": "legacy", "values": { "zone": "example.org", "name": "legacy", "type": "A" } },
+        { "address": "hcloud_zone_rrset.challenge[\"wiki\"]", "mode": "managed", "type": "hcloud_zone_rrset", "name": "challenge", "index": "wiki", "values": { "zone": "svc.example.org", "name": "_acme-challenge.wiki", "type": "CNAME" } },
+        { "address": "hcloud_zone_rrset.by_id", "mode": "managed", "type": "hcloud_zone_rrset", "name": "by_id", "values": { "zone": 12345, "name": "www", "type": "A" } },
+        { "address": "data.hcloud_zone.public", "mode": "data", "type": "hcloud_zone", "name": "public", "values": { "name": "example.org" } }
+      ],
+      "child_modules": [
+        {
+          "address": "module.dns_public",
+          "resources": [
+            { "address": "module.dns_public.hcloud_zone_rrset.this[\"vpn/A\"]", "mode": "managed", "type": "hcloud_zone_rrset", "name": "this", "index": "vpn/A", "values": { "zone": "example.org", "name": "vpn", "type": "A" } }
+          ]
+        }
+      ]
+    }
+  }
+}

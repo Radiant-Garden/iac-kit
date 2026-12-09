@@ -32,8 +32,8 @@ locals {
     address         = ["a", "aaaa"]
     public_zone     = ["mail", "records"]
     internal_zone   = ["records"]
-    public_record   = ["to", "a", "aaaa", "cname", "txt", "mx", "caa", "other", "ttl"]
-    internal_record = ["to", "a", "aaaa", "cname", "ttl"]
+    public_record   = ["to", "a", "aaaa", "cname", "txt", "mx", "caa", "other", "ttl", "note", "protect"]
+    internal_record = ["to", "a", "aaaa", "cname", "ttl", "note"]
   }
 
   address_names = can(keys(local.raw_addresses)) ? sort(keys(local.raw_addresses)) : []
@@ -273,6 +273,13 @@ locals {
     ]
   ])
 
+  # A note is one line: it is shown in a table, and a driver may write it
+  # where the record is kept.
+  rule_bad_notes = [
+    for r in local.record_list : r.path
+    if try(local.raw_records[r.path].note, null) != null && !can(regex("^\\S[^\\n\\r]{0,254}$", tostring(local.raw_records[r.path].note)))
+  ]
+
   # A TTL is stated per type of the record it belongs to.
   rule_bad_ttls = flatten([
     for r in local.record_list : [
@@ -338,6 +345,10 @@ locals {
       ttl    = one(distinct([for s in g : tonumber(local.raw_records[s.path].ttl[s.ttl_key]) if s.path != "" && try(local.raw_records[s.path].ttl[s.ttl_key], null) != null]))
       source = join("+", distinct([for s in g : s.source]))
       detail = join(", ", distinct([for s in g : s.detail if s.detail != ""]))
+      # Why the record exists, as the file says it for the name; and whether
+      # the place it is kept should guard it against a change.
+      note    = one(distinct([for s in g : tostring(local.raw_records[s.path].note) if s.path != "" && try(local.raw_records[s.path].note, null) != null]))
+      protect = anytrue([for s in g : tobool(local.raw_records[s.path].protect) if s.path != "" && try(local.raw_records[s.path].protect, null) != null])
     }
   }
 

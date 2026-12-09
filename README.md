@@ -135,6 +135,8 @@ bin/dns list example.org                   # every record of a zone, and where i
 bin/dns show wiki                          # everything about one name
 bin/dns-listing-hetzner example.org > listing.json   # needs HCLOUD_TOKEN, reads only
 bin/dns audit listing.json                 # only in code, only in the zone, or different
+bin/dns lint                               # allowed by the rules, and still likely a mistake
+bin/dns probe                              # is what the file points at outside itself still there?
 ```
 
 The file format, the rules and the listing format are in

@@ -22,6 +22,7 @@ public:
     records:
       "@":
         to: web
+        protect: true                  # mail stops when these go; guard them
         mx: ["0 example-org.mail.example.net"]
         txt:
           - v=spf1 include:spf.example.net -all
@@ -29,7 +30,7 @@ public:
         caa: ['0 issue "ca.example.net"']
         ttl: { txt: 3600 }
       www: { to: web }
-      vpn: { to: office }
+      vpn: { to: office, note: "VPN gateway in the office, asked for by the network team" }
       autodiscover: { cname: autodiscover.example.net }
       _dmarc: { txt: "v=DMARC1; p=quarantine; rua=mailto:dmarc@example.org" }
       selector1._domainkey: { cname: selector1-example-org._domainkey.example.net }
@@ -46,5 +47,5 @@ internal:
     records:
       nas: { to: nas }
       files: { cname: nas }
-      scanner: { a: 192.0.2.61 }
+      scanner: { a: 192.0.2.61, note: Scanner on the second floor }
       docs: { cname: wiki }            # a second name for something of the catalog

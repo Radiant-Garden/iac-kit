@@ -35,10 +35,30 @@ A full root with three zones in two projects:
 | TXT | quoted strings of at most 255 characters, a longer value in several pieces; `"` and `\` escaped |
 | CAA and every type under `other` | as written |
 | a TTL | the TTL; none where the zone's default applies |
+| a `note` | the comment of each record of that name |
+| `protect: true` | change protection on the record sets of that name |
 
 NS and SOA of the zone itself are never in the list and never written.
-Change protection is off on every record set this call writes; one switched
-on by hand is switched off again by the next apply, and the plan says so.
+Change protection is stated for every record set: on where the file says
+`protect: true`, off everywhere else.
+
+## Protected records
+
+`protect: true` switches Hetzner's change protection on for the record sets
+of a name. Hetzner then refuses every change and removal of them, OpenTofu's
+included: the provider does not lift the protection by itself, and the apply
+stops with "RRSet(s) is/are change protected" (status 423).
+
+- **To change a protected record,** drop `protect` in the same edit. The plan
+  then shows the protection going off next to the change, and one apply does
+  both. Put `protect: true` back afterwards.
+- **To remove a protected record,** it takes two applies: drop `protect` and
+  apply, then remove the record. A record whose lines are gone from the file
+  has nothing left that could switch its protection off, so the apply fails
+  and the record stays.
+
+That second point is what the protection is for: a block deleted by mistake,
+or a file that lost half its content, cannot take a protected record along.
 
 ## Inputs and outputs
 
@@ -46,6 +66,7 @@ on by hand is switched off again by the next apply, and the plan says so.
 |---|---|
 | `zone` | the zone to write; a public zone of the records file |
 | `dns` | the dns module's outputs: `module.dns` |
+| `labels` | labels for every record set of this call, e.g. `{ managed-by = "iac-kit" }`; default none. A person in the console then sees what is managed here |
 
 | Output | Key | Value |
 |---|---|---|
@@ -85,8 +106,39 @@ import {
 }
 ```
 
+`bin/dns takeover` writes both for you, from what the state manages today
+and what the zones hold:
+
+```sh
+tofu show -json | bin/dns takeover --state - --call example.org=dns_public listing.json
+```
+
+It prints one `moved` block per record set of the state that the file
+states, the `import` block for what is in a zone and the file but not in the
+state, and as comments what the apply would create and what it would destroy.
+Only record sets are read from the state.
+
 Check with `bin/dns audit` before and after: no difference before means the
-file states the zone as it is, and then the plan has nothing to change.
+file states the zone as it is, and then the plan has nothing to change in a
+record's value or TTL.
+
+Three things `audit` does not compare can still show as an update in place on
+a record set made by hand, and the plan names each:
+
+- **Labels.** A call sets its `labels` and no others, so labels somebody put
+  on a record set are removed, also when the call sets none.
+- **Comments.** A record's comment becomes the file's `note`; without a note
+  a comment set by hand is removed.
+- **Protection.** A record set somebody protected in the console is
+  unprotected again unless the file says `protect: true`.
+
+None of them changes what a name answers. To see only moves and imports in
+the takeover's plan, add labels and notes afterwards.
+
+**Order.** When a zone is a resource of the same root (a challenge zone) and
+another call writes names that point into it, give that call
+`depends_on = [<the zone resource>]`, so that no name points at a zone that
+is not there yet. The example root does.
 
 A record set made by hand shows **a change next to its import** when the
 zone holds a value in another form than this module writes it. The known
@@ -101,18 +153,23 @@ With provider version 1.70.2, in a zone made for it:
 
 - A TXT value of 400 characters written by this module is kept as written,
   and the next plan is empty.
+- A TXT value with `"` and `\` in it, and one with a `"` right where the
+  value is split, come back from the zone as the text that was given: the
+  value is split before it is escaped, so no escape is cut in two.
 - The `import` block above takes over a record set into this module: one to
   import, nothing to change, when the zone holds the value as this module
   writes it.
 - A hand-made TXT value of 400 characters split as 200 and 200 is imported
   with one update in place, as described above.
+- Labels and comments are kept as given, and the next plan is empty. Ones set
+  by hand are removed on takeover, as described above.
+- Change protection: a protected record set can be neither changed nor
+  destroyed; switching the protection off and changing the value works in one
+  apply.
 
 And in use: the three public zones of a repository were taken over with this
 module, 32 record sets moved and 6 imported, with nothing to add, change or
 destroy, and `bin/dns audit` without a difference before and after.
-
-Not tried there: a TXT value with `"` or `\` in it. The escaping is checked
-against a mocked provider only.
 
 ## Limits
 
