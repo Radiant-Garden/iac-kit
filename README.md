@@ -22,11 +22,15 @@ schema/secrets.v1.schema.json   structure and types of secrets/register.yml
 tofu/modules/catalog/           validates and normalises the catalog (outputs only)
 tofu/modules/dns/               one list of every DNS record, from catalog and records file (outputs only)
 tofu/modules/dns-hetzner/       writes one public zone at Hetzner from that list
+tofu/modules/dns-netbird-zone/  writes one internal zone as a NetBird zone from that list
+tofu/modules/netbird/           groups, policies and routed networks in NetBird, from the catalog
+tofu/modules/netbird-peers/     who is enrolled in NetBird (data sources only)
 tofu/modules/secrets/           validates the register and checks it against an inventory
 tofu/modules/secrets-sops/      reads SOPS files without decrypting them: the inventory
 examples/catalog/               an example catalog, its expected output, invalid catalogs
 examples/dns/                   an example records file, its expected list, invalid files, a listing
 examples/dns-hetzner/           an example root: three zones at Hetzner written from the list
+examples/netbird/               an example root: the catalog turned into NetBird, with its internal zone
 examples/ci/                    a scheduled audit of the zones, to copy
 examples/secrets/               an example register with SOPS files, invalid registers
 ci/                             checks run by CI (and locally)
@@ -150,7 +154,17 @@ that manages its DNS elsewhere has no records file and leaves this out.
 Writing the records is a driver's job, one per place they are kept.
 [`dns-hetzner`](tofu/modules/dns-hetzner/README.md) writes a public zone at
 Hetzner, one call per zone, and describes how a zone that already holds
-records is taken over without changing it. Internal zones have no driver yet.
+records is taken over without changing it.
+[`dns-netbird-zone`](tofu/modules/dns-netbird-zone/README.md) writes an
+internal zone as a NetBird zone.
+
+## Access in NetBird
+
+[`netbird`](tofu/modules/netbird/README.md) turns the catalog's access into
+NetBird: a group per app with the peers of its instances, a group per role, a
+policy per thing, role and protocol, and the networks that reach what cannot
+run a client itself. OpenTofu owns the groups of machines and the rules
+between groups, never who of the people is in a group.
 
 ## Credentials
 
@@ -266,6 +280,8 @@ tofu -chdir=tofu/modules/catalog test            # output = expected.json, inval
 tofu -chdir=tofu/modules/dns test                # same for the DNS records (init first, as above)
 tofu -chdir=tofu/modules/dns-hetzner test        # what would be written, with a mocked provider
 tofu -chdir=examples/dns-hetzner test            # the example root with three zones, mocked as well
+tofu -chdir=tofu/modules/netbird test            # groups, policies and routed networks; also netbird-peers, dns-netbird-zone
+tofu -chdir=examples/netbird test                # the three wired together
 tofu -chdir=tofu/modules/secrets test            # same for the register
 tofu -chdir=tofu/modules/secrets-sops test       # reads the example's SOPS files
 CHECK_JSONSCHEMA="pipx run check-jsonschema==0.33.0" ci/check-examples.sh

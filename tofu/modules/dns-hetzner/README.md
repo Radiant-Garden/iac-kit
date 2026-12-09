@@ -183,4 +183,5 @@ destroy, and `bin/dns audit` without a difference before and after.
 - A record set this call wrote and that is then changed by hand shows up in
   the next plan. One made by hand shows up only in `bin/dns audit`.
 - Public zones only. Internal names are written by the driver of
-  `site.dns.provider`.
+  `site.dns.provider`, for a NetBird zone
+  [`dns-netbird-zone`](../dns-netbird-zone/README.md).

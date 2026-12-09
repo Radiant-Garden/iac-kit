@@ -247,4 +247,5 @@ finding.
   `2001:db8:0::5` count as different.
 - Internal zones have no listing yet, so `audit` does not compare them.
 - This module writes nothing. Drivers do: [`dns-hetzner`](../dns-hetzner/README.md)
-  for public zones at Hetzner; internal zones have none yet.
+  for public zones at Hetzner, [`dns-netbird-zone`](../dns-netbird-zone/README.md)
+  for an internal zone in NetBird.

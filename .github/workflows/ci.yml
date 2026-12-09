@@ -29,13 +29,15 @@ jobs:
         run: ci/validate.sh
       - name: tofu test
         run: |
-          for module in catalog dns dns-hetzner secrets secrets-sops; do
+          for module in catalog dns dns-hetzner dns-netbird-zone netbird netbird-peers secrets secrets-sops; do
             tofu -chdir="tofu/modules/$module" init -input=false -backend=false
             tofu -chdir="tofu/modules/$module" test
           done
-          # The example root with three zones, planned with a mocked provider.
-          tofu -chdir=examples/dns-hetzner init -input=false -backend=false
-          tofu -chdir=examples/dns-hetzner test
+          # The example roots, planned with mocked providers.
+          for example in dns-hetzner netbird; do
+            tofu -chdir="examples/$example" init -input=false -backend=false
+            tofu -chdir="examples/$example" test
+          done
 
   examples:
     name: examples (schema, plan messages, lookups)
