@@ -169,7 +169,7 @@ func probeAsks(r *run) []probeAsk {
 				zone, name, typ, fqdn string
 				vals                  []string
 				to                    *string
-			}{rec.Zone, rec.Name, rec.Type, rec.FQDN, *rec.Values, rec.To})
+			}{rec.Zone, rec.Name, rec.TypeText(), rec.FQDN, *rec.Values, rec.To})
 		}
 	}
 	var lines []string

@@ -12,8 +12,11 @@
 # driver only asks whether that instance's peer has enrolled.
 
 locals {
+  # An instance name has no type in the list (`kind = "peer"`): what it is
+  # written as is the driver's, and here it is a CNAME to the peer. A list
+  # from before 0.9 gave it the type CNAME itself.
   sets = {
-    for k in sort(keys(var.dns.records)) : "${var.dns.records[k].name}/${var.dns.records[k].type}" => var.dns.records[k]
+    for k in sort(keys(var.dns.records)) : "${var.dns.records[k].name}/${coalesce(var.dns.records[k].type, "CNAME")}" => merge(var.dns.records[k], { type = coalesce(var.dns.records[k].type, "CNAME") })
     if var.dns.records[k].horizon == "internal" && var.dns.records[k].zone == var.zone
   }
 

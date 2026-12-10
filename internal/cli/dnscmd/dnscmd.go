@@ -323,7 +323,7 @@ func (r *run) list() error {
 	}
 	var rows [][]string
 	for _, rec := range sel {
-		rows = append(rows, []string{rec.Zone, rec.Horizon, rec.Name, rec.Type, shown(rec), rec.Source, cli.Deref(rec.Note, "-")})
+		rows = append(rows, []string{rec.Zone, rec.Horizon, rec.Name, rec.TypeText(), shown(rec), rec.Source, cli.Deref(rec.Note, "-")})
 	}
 	table("ZONE\tWHERE\tNAME\tTYPE\tVALUE\tSTATED IN\tNOTE", rows)
 	return nil
@@ -355,7 +355,7 @@ func (r *run) show() error {
 		fmt.Fprintln(cli.Stdout, f)
 		var notes []string
 		for _, rec := range byFQDN[f] {
-			line := fmt.Sprintf("  %s  %s  %s", rec.Horizon, rec.Type, shown(rec))
+			line := fmt.Sprintf("  %s  %s  %s", rec.Horizon, rec.TypeText(), shown(rec))
 			if rec.TTL != nil {
 				line += "  (ttl " + num(*rec.TTL) + ")"
 			}

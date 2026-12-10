@@ -107,14 +107,14 @@ func lintRecords(m *records.Model) []lintRow {
 	for _, rec := range all {
 		z := rec.Horizon + "/" + rec.Zone
 		warn := func(w string) {
-			out = append(out, lintRow{Level: "warning", Zone: z, Name: rec.Name, Type: rec.Type, Warning: w})
+			out = append(out, lintRow{Level: "warning", Zone: z, Name: rec.Name, Type: rec.TypeText(), Warning: w})
 		}
 		vals := []string{}
 		if rec.Values != nil {
 			vals = *rec.Values
 		}
 		// SPF that refuses nobody.
-		if rec.Horizon == "public" && rec.Type == "TXT" && rec.Values != nil {
+		if rec.Horizon == "public" && rec.TypeIs("TXT") && rec.Values != nil {
 			for _, v := range vals {
 				lv := strings.ToLower(v)
 				if !strings.HasPrefix(lv, "v=spf1") {
@@ -134,17 +134,17 @@ func lintRecords(m *records.Model) []lintRow {
 			}
 		}
 		// Mail without DMARC.
-		if rec.Horizon == "public" && rec.Type == "MX" && rec.Name == "@" && rec.Values != nil && !slices.Equal(vals, []string{"0 ."}) {
+		if rec.Horizon == "public" && rec.TypeIs("MX") && rec.Name == "@" && rec.Values != nil && !slices.Equal(vals, []string{"0 ."}) {
 			has := false
 			for _, o := range all {
-				has = has || (o.Horizon == "public" && o.Zone == rec.Zone && o.Name == "_dmarc" && o.Type == "TXT")
+				has = has || (o.Horizon == "public" && o.Zone == rec.Zone && o.Name == "_dmarc" && o.TypeIs("TXT"))
 			}
 			if !has {
 				warn("the zone takes mail but has no DMARC record")
 			}
 		}
 		// DMARC reports to somewhere else.
-		if rec.Horizon == "public" && rec.Name == "_dmarc" && rec.Type == "TXT" && rec.Values != nil {
+		if rec.Horizon == "public" && rec.Name == "_dmarc" && rec.TypeIs("TXT") && rec.Values != nil {
 			for _, v := range vals {
 				var hosts []string
 				for _, mm := range mailtoRe.FindAllStringSubmatch(v, -1) {
@@ -159,13 +159,13 @@ func lintRecords(m *records.Model) []lintRow {
 		}
 		// A name of our own that is pointed at and has nothing (a challenge
 		// name points at where an ACME client writes at run time).
-		if rec.Source != "catalog" && rec.Values != nil && slices.Contains([]string{"CNAME", "MX", "SRV"}, rec.Type) {
+		if rec.Source != "catalog" && rec.Values != nil && slices.Contains([]string{"CNAME", "MX", "SRV"}, rec.TypeText()) {
 			for _, v := range vals {
 				if v == "0 ." {
 					continue
 				}
 				target := v
-				if rec.Type != "CNAME" {
+				if !rec.TypeIs("CNAME") {
 					f := strings.Split(v, " ")
 					target = f[len(f)-1]
 				}
@@ -176,10 +176,10 @@ func lintRecords(m *records.Model) []lintRow {
 				}
 				if len(sets) == 0 {
 					warn(fmt.Sprintf("points at %s, which has no record in this file", target))
-				} else if rec.Type != "CNAME" {
+				} else if !rec.TypeIs("CNAME") {
 					addr := false
 					for _, s := range sets {
-						addr = addr || s.Type == "A" || s.Type == "AAAA"
+						addr = addr || s.TypeIs("A") || s.TypeIs("AAAA")
 					}
 					if !addr {
 						warn(fmt.Sprintf("points at %s, which has no address of its own", target))
@@ -191,7 +191,7 @@ func lintRecords(m *records.Model) []lintRow {
 		if rec.Horizon == "public" && rec.Values != nil {
 			priv := false
 			for _, v := range vals {
-				priv = priv || (rec.Type == "A" && private4(v)) || (rec.Type == "AAAA" && isPrivate6(v))
+				priv = priv || (rec.TypeIs("A") && private4(v)) || (rec.TypeIs("AAAA") && isPrivate6(v))
 			}
 			if priv {
 				warn("a private address in a public zone: " + strings.Join(vals, ", "))
@@ -200,8 +200,8 @@ func lintRecords(m *records.Model) []lintRow {
 		// A short TTL where a record is meant to stay as it is: the mail
 		// records. Elsewhere a short TTL is a choice somebody made.
 		if rec.TTL != nil && *rec.TTL < 300 {
-			mail := rec.Type == "MX"
-			if rec.Type == "TXT" && rec.Values != nil {
+			mail := rec.TypeIs("MX")
+			if rec.TypeIs("TXT") && rec.Values != nil {
 				for _, v := range vals {
 					mail = mail || mailTxtRe.MatchString(strings.ToLower(v))
 				}
@@ -219,10 +219,10 @@ func lintRecords(m *records.Model) []lintRow {
 			if rec.Horizon != "public" || rec.Zone != zone {
 				continue
 			}
-			if (rec.Type == "A" || rec.Type == "AAAA" || rec.Type == "CNAME") && (rec.Name == "@" || rec.Name == "www" || strings.HasPrefix(rec.Name, "www.")) {
+			if (rec.TypeIs("A") || rec.TypeIs("AAAA") || rec.TypeIs("CNAME")) && (rec.Name == "@" || rec.Name == "www" || strings.HasPrefix(rec.Name, "www.")) {
 				web = true
 			}
-			if rec.Name == "@" && rec.Type == "CAA" {
+			if rec.Name == "@" && rec.TypeIs("CAA") {
 				caa = true
 			}
 		}

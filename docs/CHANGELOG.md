@@ -8,6 +8,18 @@ module outputs may change in any minor release; such changes are listed under
 only in a minor release, so a root learns before bumping its pin that its
 machines need the newer Go.
 
+## [Unreleased]
+
+### Breaking
+
+- An instance name in the dns module's list has no type: `type` is `null`
+  and its key is `<horizon>/<zone>/<name>/peer` instead of
+  `…/<name>/CNAME`. What it is written as is the driver's:
+  `dns-netbird-zone` still writes a CNAME to the peer, under the same
+  resource key (`<name>/CNAME`), so a root's plan shows no change.
+  `kit dns audit` takes the first record a zone has at the name of type
+  CNAME, LUA, A or AAAA as the instance name and compares it by name.
+
 ## [0.8.2] - 2026-12-10
 
 ### Changed

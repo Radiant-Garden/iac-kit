@@ -132,26 +132,40 @@ func auditCompare(m *records.Model, l *value) []auditRow {
 		}
 		h, zone, _ := strings.Cut(z, "/")
 		code := map[string]records.Record{}
+		peers := map[string]bool{}
 		for _, rec := range recs {
 			if rec.Horizon == h && rec.Zone == zone {
-				code[rec.Name+"/"+rec.Type] = rec
+				code[rec.Name+"/"+rec.TypeText()] = rec
+				if rec.Type == nil {
+					peers[rec.Name] = true
+				}
 			}
 		}
-		// The zone itself owns NS and SOA at its apex.
+		// The zone itself owns NS and SOA at its apex. An instance name has
+		// no type in the list: the record its driver wrote there (a CNAME to
+		// the peer, an address record, a Lua record) stands for it, the
+		// first of these types the zone has at the name.
 		real := map[string]listed{}
 		for _, s := range listedSets(l.get(h).get(zone)) {
 			if s.name == "@" && (s.typ == "NS" || s.typ == "SOA") {
 				continue
 			}
-			real[s.name+"/"+s.typ] = s
+			k := s.name + "/" + s.typ
+			if peers[s.name] && slices.Contains(peerTypes, s.typ) {
+				if _, taken := real[s.name+"/peer"]; !taken {
+					k = s.name + "/peer"
+				}
+			}
+			real[k] = s
 		}
 		for _, e := range compare.Sets(code, real, recordSets) {
 			c, rl := e.Declared, e.Observed
 			row := auditRow{Zone: z}
-			if e.State == compare.OnlyObserved {
+			switch {
+			case e.State == compare.OnlyObserved, e.State != compare.OnlyDeclared && c.Type == nil:
 				row.Name, row.Type = rl.name, rl.typ
-			} else {
-				row.Name, row.Type = c.Name, c.Type
+			default:
+				row.Name, row.Type = c.Name, c.TypeText()
 			}
 			fqdn := rl.name + "." + zone
 			if rl.name == "@" {
@@ -195,7 +209,7 @@ func recordSets(c records.Record, rl listed) (compare.State, string) {
 			what = "address " + *c.To + " from Tofu"
 		}
 		return compare.NotCompared, what
-	case !compare.SameRecordValues(c.Type, *c.Values, rl.values):
+	case !compare.SameRecordValues(c.TypeText(), *c.Values, rl.values):
 		return compare.Different, fmt.Sprintf("code: %s  zone: %s", strings.Join(*c.Values, " | "), strings.Join(rl.values, " | "))
 	case !sameTTL(c.TTL, rl.ttl):
 		return compare.Different, fmt.Sprintf("ttl in code: %s  in the zone: %s", ttlText(c.TTL), listedTTL(rl.ttl))
@@ -204,6 +218,11 @@ func recordSets(c records.Record, rl listed) (compare.State, string) {
 }
 
 var acmeName = regexp.MustCompile(`^_acme-challenge(\.|$)`)
+
+// peerTypes are what a driver writes at an instance name, in the order audit
+// takes them: NetBird a CNAME to the peer, PowerDNS a Lua record or, before
+// the peer has enrolled, an address record.
+var peerTypes = []string{"CNAME", "LUA", "A", "AAAA"}
 
 func sameTTL(c *float64, l *value) bool {
 	if l.isNull() {

@@ -47,19 +47,19 @@ $ kit dns list
 ZONE              WHERE     NAME                                TYPE   VALUE                                                           STATED IN  NOTE
 svc.example.org   internal  docs                                CNAME  wiki.svc.example.org                                            records    -
 svc.example.org   internal  files                               CNAME  nas.svc.example.org                                             records    -
-svc.example.org   internal  metrics-01-prod                     CNAME  → peer metrics-01-prod                                          catalog    -
+svc.example.org   internal  metrics-01-prod                     peer   → peer metrics-01-prod                                          catalog    -
 svc.example.org   internal  nas                                 A      192.0.2.60                                                      records    -
 svc.example.org   internal  nas                                 AAAA   2001:db8::60                                                    records    -
 svc.example.org   internal  printer                             A      192.0.2.50                                                      catalog    -
-svc.example.org   internal  resolver-01-prod                    CNAME  → peer resolver-01-prod                                         catalog    -
-svc.example.org   internal  resolver-02-prod                    CNAME  → peer resolver-02-prod                                         catalog    -
+svc.example.org   internal  resolver-01-prod                    peer   → peer resolver-01-prod                                         catalog    -
+svc.example.org   internal  resolver-02-prod                    peer   → peer resolver-02-prod                                         catalog    -
 svc.example.org   internal  resolver                            CNAME  resolver-01-prod.svc.example.org                                catalog    -
 svc.example.org   internal  scanner                             A      192.0.2.61                                                      records    Scanner on the second floor
-svc.example.org   internal  tracker-01-staging                  CNAME  → peer tracker-01-staging                                       catalog    -
+svc.example.org   internal  tracker-01-staging                  peer   → peer tracker-01-staging                                       catalog    -
 svc.example.org   internal  tracker-staging                     CNAME  tracker-01-staging.svc.example.org                              catalog    -
-svc.example.org   internal  wiki-01-dev                         CNAME  → peer wiki-01-dev                                              catalog    -
-svc.example.org   internal  wiki-01-prod                        CNAME  → peer wiki-01-prod                                             catalog    -
-svc.example.org   internal  wiki-02-prod                        CNAME  → peer wiki-02-prod                                             catalog    -
+svc.example.org   internal  wiki-01-dev                         peer   → peer wiki-01-dev                                              catalog    -
+svc.example.org   internal  wiki-01-prod                        peer   → peer wiki-01-prod                                             catalog    -
+svc.example.org   internal  wiki-02-prod                        peer   → peer wiki-02-prod                                             catalog    -
 svc.example.org   internal  wiki-dev                            CNAME  wiki-01-dev.svc.example.org                                     catalog    -
 svc.example.org   internal  wiki-next                           CNAME  wiki-02-prod.svc.example.org                                    catalog    -
 svc.example.org   internal  wiki                                CNAME  wiki-01-prod.svc.example.org                                    catalog    -
@@ -113,19 +113,19 @@ $ kit dns list svc.example.org
 ZONE             WHERE     NAME                                TYPE   VALUE                                                STATED IN  NOTE
 svc.example.org  internal  docs                                CNAME  wiki.svc.example.org                                 records    -
 svc.example.org  internal  files                               CNAME  nas.svc.example.org                                  records    -
-svc.example.org  internal  metrics-01-prod                     CNAME  → peer metrics-01-prod                               catalog    -
+svc.example.org  internal  metrics-01-prod                     peer   → peer metrics-01-prod                               catalog    -
 svc.example.org  internal  nas                                 A      192.0.2.60                                           records    -
 svc.example.org  internal  nas                                 AAAA   2001:db8::60                                         records    -
 svc.example.org  internal  printer                             A      192.0.2.50                                           catalog    -
-svc.example.org  internal  resolver-01-prod                    CNAME  → peer resolver-01-prod                              catalog    -
-svc.example.org  internal  resolver-02-prod                    CNAME  → peer resolver-02-prod                              catalog    -
+svc.example.org  internal  resolver-01-prod                    peer   → peer resolver-01-prod                              catalog    -
+svc.example.org  internal  resolver-02-prod                    peer   → peer resolver-02-prod                              catalog    -
 svc.example.org  internal  resolver                            CNAME  resolver-01-prod.svc.example.org                     catalog    -
 svc.example.org  internal  scanner                             A      192.0.2.61                                           records    Scanner on the second floor
-svc.example.org  internal  tracker-01-staging                  CNAME  → peer tracker-01-staging                            catalog    -
+svc.example.org  internal  tracker-01-staging                  peer   → peer tracker-01-staging                            catalog    -
 svc.example.org  internal  tracker-staging                     CNAME  tracker-01-staging.svc.example.org                   catalog    -
-svc.example.org  internal  wiki-01-dev                         CNAME  → peer wiki-01-dev                                   catalog    -
-svc.example.org  internal  wiki-01-prod                        CNAME  → peer wiki-01-prod                                  catalog    -
-svc.example.org  internal  wiki-02-prod                        CNAME  → peer wiki-02-prod                                  catalog    -
+svc.example.org  internal  wiki-01-dev                         peer   → peer wiki-01-dev                                   catalog    -
+svc.example.org  internal  wiki-01-prod                        peer   → peer wiki-01-prod                                  catalog    -
+svc.example.org  internal  wiki-02-prod                        peer   → peer wiki-02-prod                                  catalog    -
 svc.example.org  internal  wiki-dev                            CNAME  wiki-01-dev.svc.example.org                          catalog    -
 svc.example.org  internal  wiki-next                           CNAME  wiki-02-prod.svc.example.org                         catalog    -
 svc.example.org  internal  wiki                                CNAME  wiki-01-prod.svc.example.org                         catalog    -
@@ -1290,7 +1290,7 @@ $ kit dns json
       ],
       "zone": "svc.example.org"
     },
-    "internal/svc.example.org/metrics-01-prod/CNAME": {
+    "internal/svc.example.org/metrics-01-prod/peer": {
       "detail": "peer metrics-01-prod",
       "ends_at": "metrics-01-prod",
       "fqdn": "metrics-01-prod.svc.example.org",
@@ -1303,7 +1303,7 @@ $ kit dns json
       "source": "catalog",
       "to": null,
       "ttl": null,
-      "type": "CNAME",
+      "type": null,
       "values": null,
       "zone": "svc.example.org"
     },
@@ -1364,7 +1364,7 @@ $ kit dns json
       ],
       "zone": "svc.example.org"
     },
-    "internal/svc.example.org/resolver-01-prod/CNAME": {
+    "internal/svc.example.org/resolver-01-prod/peer": {
       "detail": "peer resolver-01-prod",
       "ends_at": "resolver-01-prod",
       "fqdn": "resolver-01-prod.svc.example.org",
@@ -1377,11 +1377,11 @@ $ kit dns json
       "source": "catalog",
       "to": null,
       "ttl": null,
-      "type": "CNAME",
+      "type": null,
       "values": null,
       "zone": "svc.example.org"
     },
-    "internal/svc.example.org/resolver-02-prod/CNAME": {
+    "internal/svc.example.org/resolver-02-prod/peer": {
       "detail": "peer resolver-02-prod",
       "ends_at": "resolver-02-prod",
       "fqdn": "resolver-02-prod.svc.example.org",
@@ -1394,7 +1394,7 @@ $ kit dns json
       "source": "catalog",
       "to": null,
       "ttl": null,
-      "type": "CNAME",
+      "type": null,
       "values": null,
       "zone": "svc.example.org"
     },
@@ -1436,7 +1436,7 @@ $ kit dns json
       ],
       "zone": "svc.example.org"
     },
-    "internal/svc.example.org/tracker-01-staging/CNAME": {
+    "internal/svc.example.org/tracker-01-staging/peer": {
       "detail": "peer tracker-01-staging",
       "ends_at": "tracker-01-staging",
       "fqdn": "tracker-01-staging.svc.example.org",
@@ -1449,7 +1449,7 @@ $ kit dns json
       "source": "catalog",
       "to": null,
       "ttl": null,
-      "type": "CNAME",
+      "type": null,
       "values": null,
       "zone": "svc.example.org"
     },
@@ -1472,7 +1472,7 @@ $ kit dns json
       ],
       "zone": "svc.example.org"
     },
-    "internal/svc.example.org/wiki-01-dev/CNAME": {
+    "internal/svc.example.org/wiki-01-dev/peer": {
       "detail": "peer wiki-01-dev",
       "ends_at": "wiki-01-dev",
       "fqdn": "wiki-01-dev.svc.example.org",
@@ -1485,11 +1485,11 @@ $ kit dns json
       "source": "catalog",
       "to": null,
       "ttl": null,
-      "type": "CNAME",
+      "type": null,
       "values": null,
       "zone": "svc.example.org"
     },
-    "internal/svc.example.org/wiki-01-prod/CNAME": {
+    "internal/svc.example.org/wiki-01-prod/peer": {
       "detail": "peer wiki-01-prod",
       "ends_at": "wiki-01-prod",
       "fqdn": "wiki-01-prod.svc.example.org",
@@ -1502,11 +1502,11 @@ $ kit dns json
       "source": "catalog",
       "to": null,
       "ttl": null,
-      "type": "CNAME",
+      "type": null,
       "values": null,
       "zone": "svc.example.org"
     },
-    "internal/svc.example.org/wiki-02-prod/CNAME": {
+    "internal/svc.example.org/wiki-02-prod/peer": {
       "detail": "peer wiki-02-prod",
       "ends_at": "wiki-02-prod",
       "fqdn": "wiki-02-prod.svc.example.org",
@@ -1519,7 +1519,7 @@ $ kit dns json
       "source": "catalog",
       "to": null,
       "ttl": null,
-      "type": "CNAME",
+      "type": null,
       "values": null,
       "zone": "svc.example.org"
     },
