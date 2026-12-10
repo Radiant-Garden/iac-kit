@@ -186,6 +186,24 @@ func (s *Set) covers(p source.Path, below, above bool) bool {
 	return false
 }
 
+// SortFrom puts the findings from index start on in the order of the rules
+// given; a finding of a rule not given goes last. Findings of the same rule
+// keep their order. It lets the parts of a check report when they check and
+// the set still read in one stated order.
+func (s *Set) SortFrom(start int, order []*Rule) {
+	pos := map[string]int{}
+	for i, r := range order {
+		pos[r.ID] = i
+	}
+	rank := func(f *Finding) int {
+		if i, ok := pos[f.Rule]; ok {
+			return i
+		}
+		return len(order)
+	}
+	slices.SortStableFunc(s.Findings[start:], func(a, b *Finding) int { return rank(a) - rank(b) })
+}
+
 // Line is the first line a finding points at, 0 when none.
 func (f *Finding) Line() int {
 	for _, p := range f.Places {

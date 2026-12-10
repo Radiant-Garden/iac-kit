@@ -143,6 +143,16 @@ func (s *Schema) Check(root *Node) []Problem {
 		out = append(out, Problem{Rule: NetOther, Text: where(at) + ": " + describe(e, p), Path: at, Shape: shape})
 	}
 	walk(ve)
+	// The validator walks maps in no fixed order; a message names its places
+	// map by map in the order of their paths, the same on every run, and the
+	// keys of one map in the schema's order.
+	parent := func(p Path) string {
+		if len(p) == 0 {
+			return ""
+		}
+		return p[:len(p)-1].String()
+	}
+	slices.SortStableFunc(out, func(a, b Problem) int { return strings.Compare(parent(a.Path), parent(b.Path)) })
 	for _, name := range sortedKeys(names) {
 		for _, at := range s.rejectedName(root, name) {
 			out = append(out, Problem{Rule: NetOther, Text: fmt.Sprintf("%s: the name %s is not allowed here", where(at), name), Path: at.Child(name)})

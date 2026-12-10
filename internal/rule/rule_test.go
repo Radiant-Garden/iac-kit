@@ -121,3 +121,22 @@ func TestReportLead(t *testing.T) {
 		t.Errorf("got %q, lead now %q", s.Findings[0].Message, testItems.Lead)
 	}
 }
+
+// SortFrom orders the findings after start by the rules given, keeps those
+// before start where they are, and puts a rule not given last.
+func TestSortFrom(t *testing.T) {
+	other := Define("test.other", "other").Alone()
+	s := &Set{}
+	s.Fail(testAlone)                       // before start: stays first
+	s.Fail(other)                           // not in the order: goes last
+	s.Report(testItems, At("b", path("b"))) // second in the order
+	s.Fail(testAlone)                       // first in the order
+	s.SortFrom(1, []*Rule{testAlone, testItems})
+	var got []string
+	for _, f := range s.Findings {
+		got = append(got, f.Rule)
+	}
+	if strings.Join(got, " ") != "test.alone test.alone test.items test.other" {
+		t.Errorf("got %v", got)
+	}
+}

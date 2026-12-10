@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Radiant-Garden/iac-kit/internal/cli"
+	"github.com/Radiant-Garden/iac-kit/internal/compare"
 	"github.com/Radiant-Garden/iac-kit/internal/secrets"
 )
 
@@ -519,24 +520,30 @@ func (q *query) audit(files []string) error {
 		}
 		return s((*v)[:10])
 	}
-	same := func(a, b *string) bool {
-		if a != nil && b != nil && *a == *b || a == nil && b == nil {
-			return true
+	// A credential is found at its issuer by account and label, its key here;
+	// without both it can't be found.
+	byName := func(account, label *string) (string, bool) {
+		if account == nil || label == nil {
+			return "", false
 		}
-		da, db := days(a, q.today), days(b, q.today)
-		return da != nil && db != nil && abs(*da-*db) <= 1
+		return *account + "\x00" + *label, true
 	}
-	eq := func(a, b *string) bool { return a != nil && b != nil && *a == *b }
+	type here struct {
+		name string
+		c    secrets.Credential
+	}
+	// Expiries may differ by a day (time zones).
+	expiries := func(h here, t listed) (compare.State, string) {
+		if there := date(t.expires); there != nil && !compare.SameExpiry(there, h.c.Expires, 1) {
+			return compare.Different, "expiry"
+		}
+		return compare.Same, ""
+	}
 
 	// One row per credential at a listed issuer, there or here; one row per
-	// issuer that has accounts and no listing. A credential is found by account
-	// and label; expiries may differ by a day (time zones).
+	// issuer that has accounts and no listing.
 	var rows []auditRow
 	for _, i := range cli.Sorted(q.m.Issuers) {
-		type here struct {
-			name string
-			c    secrets.Credential
-		}
 		var hs []here
 		for _, n := range cli.Sorted(q.m.Credentials) {
 			if c := q.m.Credentials[n]; c.Issuer == i {
@@ -565,28 +572,49 @@ func (q *query) audit(files []string) error {
 			rows = append(rows, r)
 			continue
 		}
-		for n, t := range list {
-			named := t.account != nil && t.label != nil
-			var c *here
-			for k := range hs {
-				if named && eq(hs[k].c.Account, t.account) && eq(hs[k].c.Label, t.label) {
-					c = &hs[k]
-					break
+		// The register's credentials against the listing's, by account and
+		// label; of two with the same key, the first counts.
+		declared := map[string]here{}
+		for _, h := range hs {
+			if k, ok := byName(h.c.Account, h.c.Label); ok {
+				if _, dup := declared[k]; !dup {
+					declared[k] = h
 				}
 			}
-			twice := false
-			for _, e := range list[:n] {
-				twice = twice || (eq(e.account, t.account) && eq(e.label, t.label))
+		}
+		observed := map[string]listed{}
+		for _, t := range list {
+			if k, ok := byName(t.account, t.label); ok {
+				if _, dup := observed[k]; !dup {
+					observed[k] = t
+				}
+			}
+		}
+		byKey := compare.ByKey(compare.Sets(declared, observed, expiries))
+
+		// The listing in its order: an account the issuer has here, a key
+		// seen before, a credential not known here, an expiry that differs.
+		seen := map[string]bool{}
+		for _, t := range list {
+			k, named := byName(t.account, t.label)
+			e := byKey[k]
+			var c *here
+			if named && e.State != compare.OnlyObserved {
+				c = &e.Declared
+			}
+			twice := named && seen[k]
+			if named {
+				seen[k] = true
 			}
 			r := auditRow{Issuer: i, Account: t.account, Label: t.label, Expires: date(t.expires), Listed: t.raw}
 			switch {
 			case t.account == nil || !slices.Contains(accounts, *t.account):
 				r.State = "other"
-			case named && twice:
+			case twice:
 				r.State = "twice"
 			case c == nil:
 				r.State = "unknown"
-			case date(t.expires) != nil && !same(date(t.expires), c.c.Expires):
+			case e.State == compare.Different:
 				r.State = "differs"
 			default:
 				r.State = "ok"
@@ -596,16 +624,14 @@ func (q *query) audit(files []string) error {
 			}
 			rows = append(rows, r)
 		}
+		// Then the register's: not at the issuer, or not comparable.
 		for _, h := range hs {
-			found := false
-			for _, t := range list {
-				found = found || (h.c.Account != nil && h.c.Label != nil && eq(t.account, h.c.Account) && eq(t.label, h.c.Label))
-			}
-			if found {
+			k, named := byName(h.c.Account, h.c.Label)
+			if named && byKey[k].State != compare.OnlyDeclared {
 				continue
 			}
 			state := "not compared"
-			if h.c.Account != nil && h.c.Label != nil {
+			if named {
 				state = "missing"
 			}
 			rows = append(rows, auditRow{Issuer: i, Account: h.c.Account, Label: h.c.Label, State: state, Credential: s(h.name), Scope: h.c.Scope, Here: h.c.Expires})
@@ -671,11 +697,4 @@ func (q *query) audit(files []string) error {
 		return &cli.ExitError{Code: 1}
 	}
 	return nil
-}
-
-func abs(n int) int {
-	if n < 0 {
-		return -n
-	}
-	return n
 }

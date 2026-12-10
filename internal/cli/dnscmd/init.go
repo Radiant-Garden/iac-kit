@@ -14,6 +14,7 @@ import (
 var (
 	bareRe     = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.-]*$`)
 	bareIPv4Re = regexp.MustCompile(`^[0-9]{1,3}(\.[0-9]{1,3}){3}$`)
+	hostDot    = regexp.MustCompile(`([^ .])\.$`)
 )
 
 // y is a string the way a person would write it in YAML: bare where that is

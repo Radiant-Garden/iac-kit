@@ -1,0 +1,16 @@
+# Test records: CNAME chains of every length at an alias, and one from a
+# second internal zone. wiki-01-prod has no peer in the tests, wiki-02-prod
+# has one.
+schema: 1
+internal:
+  svc.example.org:
+    records:
+      two: { cname: wiki }                    # two -> wiki -> wiki-01-prod
+      three: { cname: two }                   # three steps
+      four: { cname: three }
+      five: { cname: four }                   # deeper than the old driver followed
+      ready: { cname: wiki-next }             # ends at wiki-02-prod, which has a peer
+      outside: { cname: www.example.net. }    # ends outside the list
+  lab.example.org:
+    records:
+      far: { cname: five.svc.example.org. }   # from another zone

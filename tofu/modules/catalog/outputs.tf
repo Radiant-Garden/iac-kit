@@ -56,7 +56,7 @@ output "conventions" {
 output "model" {
   description = "The whole model as JSON, as the program gave it, with `form`: what the dns module hands on to the program, so the catalog is evaluated once."
   value = {
-    json = data.external.catalog.result.model
-    form = data.external.catalog.result.form
+    json = module.checked.model
+    form = module.checked.form
   }
 }

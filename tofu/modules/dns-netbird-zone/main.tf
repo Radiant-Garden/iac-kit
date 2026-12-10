@@ -5,8 +5,11 @@
 #
 # An instance name points at its peer, by the peer's name in NetBird's peer
 # domain, so it follows the peer's address also after a re-enrolment. A peer
-# exists only once a client has enrolled: until then the instance's name and
-# the aliases that point at it are left out and listed.
+# exists only once a client has enrolled: until then every name that ends at
+# the instance (its own name, an alias, a CNAME at the alias, at any depth and
+# from any zone of the list) is left out and listed. Which instance a name
+# ends at is in the list (`ends_at`, followed by the kit's program); this
+# driver only asks whether that instance's peer has enrolled.
 
 locals {
   sets = {
@@ -16,10 +19,15 @@ locals {
 
   rule_declared = contains(keys(var.dns.zones["internal"]), var.zone)
 
+  # A list from before `kind` and `ends_at` (a root's own test fixture) is
+  # read too: there an instance name is a catalog record without a value,
+  # and it ends at itself.
+  kind    = { for k, s in local.sets : k => try(s.kind, s.values == null && s.source == "catalog" ? "peer" : "stated") }
+  ends_at = { for k, s in local.sets : k => try(s.ends_at, local.kind[k] == "peer" ? s.name : null) }
+
   # An instance name: the list has no value for it and says which peer.
-  peer_names   = { for k, s in local.sets : k => s.name if s.values == null && s.source == "catalog" }
-  unpublished  = [for k, n in local.peer_names : local.sets[k].fqdn if !contains(keys(var.peers), n)]
-  rule_unknown = sort([for k, s in local.sets : k if s.values == null && s.source != "catalog"])
+  peer_names   = { for k, s in local.sets : k => try(s.peer, s.name) if local.kind[k] == "peer" }
+  rule_unknown = sort([for k, s in local.sets : k if s.values == null && local.kind[k] != "peer"])
 
   # NetBird keeps one value per record.
   rule_many_values = sort([for k, s in local.sets : k if s.values != null && try(length(s.values), 0) > 1])
@@ -28,23 +36,14 @@ locals {
   # not be this zone.
   rule_peer_domain = sort([for n, p in var.peers : "${n} (${p.dns_label})" if p.dns_label == var.zone || endswith(p.dns_label, ".${var.zone}")])
 
-  # What points at a name that is not written is not written either: an
-  # alias of such an instance, and a CNAME of the file at that alias. HCL has
-  # no loop, so the chain is followed a fixed number of steps; a CNAME chain
-  # is rarely longer than two.
-  pointers   = { for k, s in local.sets : s.fqdn => s.values[0] if s.type == "CNAME" && s.values != null }
-  dangling_1 = distinct(concat(local.unpublished, [for name, target in local.pointers : name if contains(local.unpublished, target)]))
-  dangling_2 = distinct(concat(local.dangling_1, [for name, target in local.pointers : name if contains(local.dangling_1, target)]))
-  dangling_3 = distinct(concat(local.dangling_2, [for name, target in local.pointers : name if contains(local.dangling_2, target)]))
-  dangling   = distinct(concat(local.dangling_3, [for name, target in local.pointers : name if contains(local.dangling_3, target)]))
-
-  # What is written. Left out: an instance without a peer, and what points at
-  # the name of such an instance.
+  # What is written. Left out: a name that ends at an instance whose peer
+  # has not enrolled.
+  enrolled = { for k, s in local.sets : k => local.ends_at[k] == null || contains(keys(var.peers), coalesce(local.ends_at[k], "-")) }
   content = {
     for k, s in local.sets : k => (
-      contains(keys(local.peer_names), k) ? try(var.peers[s.name].dns_label, null) :
-      s.values == null ? null :
-      contains(local.dangling, s.fqdn) ? null : s.values[0]
+      !local.enrolled[k] ? null :
+      local.kind[k] == "peer" ? try(var.peers[local.peer_names[k]].dns_label, null) :
+      s.values == null ? null : s.values[0]
     )
   }
   written = { for k, s in local.sets : k => s if local.content[k] != null }

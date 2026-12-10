@@ -9,9 +9,8 @@ import (
 	"github.com/Radiant-Garden/iac-kit/internal/rule"
 )
 
-// TofuFindings is every finding on its own line, with file and line, as a
-// plan shows it under "External Program Execution Failed".
-func TofuFindings(fs []*rule.Finding) error {
+// FindingLines are findings one per line, each with file and line.
+func FindingLines(fs []*rule.Finding) string {
 	var b strings.Builder
 	for i, f := range fs {
 		if i > 0 {
@@ -19,7 +18,24 @@ func TofuFindings(fs []*rule.Finding) error {
 		}
 		b.WriteString(f.String())
 	}
-	return &ExitError{Code: 1, Msg: b.String()}
+	return b.String()
+}
+
+// Verdict is the answer to OpenTofu for a file: the program succeeds also
+// when the file breaks rules, and says so in ok and errors, so that the
+// module checks the verdict with a variable validation and OpenTofu shows
+// the kit's message as "Invalid value for variable", not as a failed
+// program. Only a fault of the program itself fails it.
+func Verdict(errors string, result map[string]string) map[string]string {
+	out := map[string]string{"ok": "true", "errors": "", "model": "null"}
+	if errors != "" {
+		out["ok"], out["errors"] = "false", errors
+		return out
+	}
+	for k, v := range result {
+		out[k] = v
+	}
+	return out
 }
 
 // AbsFile makes a path absolute, as messages name it.

@@ -83,7 +83,10 @@ ahead of use.
   has, in no vendor's words. A job the kit can take over (DNS records,
   certificates, sign-in) is switched on by its block under `site`, which names
   its vendor once. A field of a module that is off fails the check, and a
-  vendor's own fields sit in a block named after the vendor.
+  vendor's own fields sit in a block named after the vendor. In the program
+  each such job is a package of its own under `internal/feature/` (`dns`,
+  `acme`, `identity`, `platform`), with its rules and its part of the model;
+  the core (`internal/catalog`) reads the file and calls them.
 - **Rule of two.** Something moves into the kit when a second repository is
   about to use it, not before. What only one customer needs stays in that
   customer's repository.

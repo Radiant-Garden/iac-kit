@@ -297,6 +297,7 @@ go test ./...                                    # every rule against its invali
                                                  # against expected.json, the commands against stored output
 ci/check-bin-kit.sh                              # bin/kit builds once, again on changed content, read-only too
 ci/check-version.sh                              # galaxy.yml, every pinned tag and the changelog name one version
+ci/check-frame.sh                                # a broken file fails the plan as "Invalid value for variable"
 tofu fmt -check -recursive
 ci/validate.sh                                   # tofu validate, every module and example
 tofu -chdir=tofu/modules/catalog init -backend=false

@@ -2,6 +2,7 @@ package dnscmd
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"strconv"
 
@@ -14,7 +15,8 @@ import (
 // the records file and hands on the catalog's model (`catalog`, with its
 // `form`), so the catalog is evaluated once. The result is the list as JSON,
 // before the root's addresses are bound: the module binds them, since they
-// can be unknown until apply. It reads the one file and nothing else.
+// can be unknown until apply. A file that breaks rules is a verdict (ok,
+// errors), not a failure. It reads the one file and nothing else.
 func Tofu(query map[string]string) (map[string]string, error) {
 	file := query["file"]
 	if file == "" || query["catalog"] == "" {
@@ -28,15 +30,15 @@ func Tofu(query map[string]string) (map[string]string, error) {
 		return nil, cli.Fail(2, "kit tofu dns: the catalog's model is not JSON: %v", err)
 	}
 	if st, err := os.Stat(file); err != nil || st.IsDir() {
-		return nil, cli.Fail(1, "DNS: %s not found.", file)
+		return cli.Verdict(fmt.Sprintf("DNS: %s not found.", file), nil), nil
 	}
 	res := records.Load(file, &cat, nil)
 	if !res.OK() {
-		return nil, cli.TofuFindings(res.Findings.Findings)
+		return cli.Verdict(cli.FindingLines(res.Findings.Findings), nil), nil
 	}
 	model, err := cli.Marshal(cli.Plain(res.Model))
 	if err != nil {
 		return nil, err
 	}
-	return map[string]string{"model": string(model)}, nil
+	return cli.Verdict("", map[string]string{"model": string(model)}), nil
 }

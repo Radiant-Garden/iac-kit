@@ -63,10 +63,13 @@ order.
 ## Rules
 
 Each rule is a function in the program
-([`internal/catalog`](../../../internal/catalog/)) with its own message that
-names what violates it. A broken catalog fails the plan under "External
-Program Execution Failed", every broken rule on a line of its own with file
-and line; `kit catalog check` prints the same. The JSON Schema runs as a net
+([`internal/catalog`](../../../internal/catalog/), and for site.dns, site.acme,
+site.identity and guests the packages in
+[`internal/feature`](../../../internal/feature/)) with its own message that
+names what violates it. A broken catalog fails the plan with "Invalid value
+for variable" (the program's verdict, checked in `checked/`), every broken
+rule on a line of its own with file and line; `kit catalog check` prints the
+same. The JSON Schema runs as a net
 behind the rules: it reports what no rule has a message for (an unknown or a
 missing key, a wrong type), and nothing where a rule already spoke. Rules of
 reading hold for every file the kit reads: a key is stated once; a bare value
