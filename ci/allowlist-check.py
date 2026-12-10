@@ -74,7 +74,9 @@ def load_allowed_domains():
 
 def tracked_files():
     out = subprocess.run(
-        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        # vendor/ is third-party code, pinned by hash in go.sum; it is
+        # checked by `go mod vendor` producing it unchanged, not here.
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ".", ":(exclude)vendor"],
         cwd=REPO, check=True, capture_output=True,
     ).stdout
     return [REPO / p for p in out.decode().split("\0") if p]

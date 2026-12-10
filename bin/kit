@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # kit – the kit's program. Built from this checkout on first use (and again
-# whenever its source changes), then run. Needs Go; the program is never
-# fetched in built form, so the tag that pins the modules pins the program
-# too.
+# whenever its source changes), then run. Needs Go ≥ min_go first on PATH
+# (GOTOOLCHAIN is ignored: no toolchain is ever downloaded); the program is
+# never fetched in built form, and its dependencies are in vendor/, so the
+# build needs no network and the tag that pins the modules pins the program.
 #
 #   kit catalog|dns|secrets [options] <command> [argument]   (kit --help)
 set -euo pipefail
@@ -11,9 +12,22 @@ unset CDPATH
 kit=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 min_go=1.27
 
-need_go() {
-  echo "kit: needs Go $min_go or later to build its program ($1)" >&2
+# What keeps the program from running. Called by the kit's modules
+# (`kit tofu catalog|dns`), it is the same answer as for a broken file, so
+# OpenTofu shows it as "Invalid value for variable", not as a failed program.
+called_as=${1-}/${2-}
+fail() {
+  if [[ $called_as == tofu/catalog || $called_as == tofu/dns ]]; then
+    local msg=${1//\\/\\\\}
+    msg=${msg//\"/\\\"}
+    printf '{"ok":"false","errors":"%s","model":"null","form":""}\n' "$msg"
+    exit 0
+  fi
+  echo "$1" >&2
   exit 2
+}
+need_go() {
+  fail "kit: needs Go $min_go or later first on PATH to build its program ($1)"
 }
 
 # One build per system and processor: a checkout shared with a container or
@@ -25,7 +39,7 @@ dir=$kit/.build
 if ! { mkdir -p "$dir" && [[ -w $dir ]]; } 2>/dev/null; then
   sum=$(printf '%s' "$kit" | cksum | cut -d' ' -f1)
   dir=${XDG_CACHE_HOME:-$HOME/.cache}/iac-kit/$sum
-  mkdir -p "$dir" || { echo "kit: can't write $kit/.build nor $dir" >&2; exit 2; }
+  mkdir -p "$dir" 2>/dev/null || fail "kit: can't write $kit/.build nor $dir to build its program"
 fi
 bin=$dir/kit-$platform
 
@@ -33,8 +47,8 @@ bin=$dir/kit-$platform
 # of their names and contents, not their dates, which a copy, a checkout or
 # a deleted file leave misleading.
 stamp() {
-  (cd "$kit" && find go.mod go.sum cmd internal schema -type f \
-    \( -name '*.go' -o -name '*.json' -o -name 'go.mod' -o -name 'go.sum' \) ! -name '*_test.go' \
+  (cd "$kit" && find go.mod go.sum cmd internal schema vendor -type f \
+    \( -name '*.go' -o -name '*.json' -o -name 'go.mod' -o -name 'go.sum' -o -name 'modules.txt' \) ! -name '*_test.go' \
     -exec cksum {} + | LC_ALL=C sort) | cksum
 }
 want=$(stamp)
@@ -49,11 +63,12 @@ if [[ ! -x $bin || $(cat "$bin.stamp" 2>/dev/null) != "$want" ]]; then
   tmp=$(mktemp "$dir/kit.XXXXXX")
   trap 'rm -f "$tmp"' EXIT
   # No C, no newer toolchain fetched behind the caller's back, no go.work or
-  # GOFLAGS of the caller, no GOOS or GOARCH of the caller; go.sum pins
-  # every dependency by hash.
-  (cd "$kit" && CGO_ENABLED=0 GOTOOLCHAIN=local GOWORK=off GOFLAGS=-mod=readonly \
+  # GOFLAGS of the caller, no GOOS or GOARCH of the caller, no network: the
+  # dependencies come from vendor/, which go.sum pins by hash.
+  (cd "$kit" && CGO_ENABLED=0 GOTOOLCHAIN=local GOWORK=off GOFLAGS=-mod=vendor GOPROXY=off \
     GOOS=$(GOTOOLCHAIN=local go env GOHOSTOS) GOARCH=$(GOTOOLCHAIN=local go env GOHOSTARCH) \
-    go build -trimpath -buildvcs=false -o "$tmp" ./cmd/kit) >&2 || exit 2
+    go build -trimpath -buildvcs=false -o "$tmp" ./cmd/kit) >&2 ||
+    fail "kit: its program can't be built with $version (run $kit/bin/kit --help to see why)"
   mv -f "$tmp" "$bin"
   trap - EXIT
   printf '%s\n' "$want" >"$bin.stamp"
