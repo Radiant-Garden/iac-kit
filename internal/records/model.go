@@ -1,0 +1,58 @@
+// Package records checks dns/records.yml and derives the one list of every
+// DNS record: what the catalog derives (service names, routed devices,
+// challenge names), what `mail: none` states, and what the file states.
+package records
+
+// Model is the one list. Its JSON is what the dns module's outputs were, key
+// for key, before the root's addresses are bound.
+type Model struct {
+	Zones     Zones              `json:"zones"`
+	Addresses map[string]Address `json:"addresses"`
+	Records   map[string]Record  `json:"records"`
+}
+
+type Zones struct {
+	Public   map[string]PublicZone   `json:"public"`
+	Internal map[string]InternalZone `json:"internal"`
+}
+
+type PublicZone struct {
+	Mail *string `json:"mail"`
+}
+
+type InternalZone struct {
+	Provider *string `json:"provider"`
+	Catalog  bool    `json:"catalog"`
+}
+
+// Address is a named address. A and AAAA are null where it has none of that
+// family or the value is not known here (marked tofu, no root to say).
+type Address struct {
+	A    *[]string `json:"a"`
+	AAAA *[]string `json:"aaaa"`
+	Tofu []string  `json:"tofu"`
+}
+
+// Record is one record set, keyed <horizon>/<zone>/<name>/<type>.
+type Record struct {
+	Horizon string `json:"horizon"`
+	Zone    string `json:"zone"`
+	Name    string `json:"name"`
+	FQDN    string `json:"fqdn"`
+	Type    string `json:"type"`
+	// Values is null where the value is not known here: an instance name (it
+	// points at its peer) or an address the root supplies (To names it).
+	Values  *[]string `json:"values"`
+	To      *string   `json:"to"`
+	TTL     *float64  `json:"ttl"`
+	Source  string    `json:"source"`
+	Detail  string    `json:"detail"`
+	Note    *string   `json:"note"`
+	Protect bool      `json:"protect"`
+}
+
+// RootAddress is what a root gives for an address marked tofu.
+type RootAddress struct {
+	A    []string `json:"a"`
+	AAAA []string `json:"aaaa"`
+}

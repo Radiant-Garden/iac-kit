@@ -1,6 +1,4 @@
-# expect-output: records
 # expect-error: a ttl is stated per type the record has, as whole seconds of at least 60: public.example.org.records.www.ttl.txt
-# schema: valid
 schema: 1
 public:
   example.org:

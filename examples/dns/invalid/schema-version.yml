@@ -1,6 +1,4 @@
-# expect-output: zones
 # expect-error: `schema` must be 1.
-# schema: invalid
 schema: 2
 public:
   svc.example.org: {}

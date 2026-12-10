@@ -1,6 +1,4 @@
-# expect-output: groups
 # expect-error: general groups must be declared under groups: apps.wiki.access.user.groups: staff
-# schema: valid
 schema: 1
 site:
   domains: { services: svc.example.org }

@@ -1,0 +1,7 @@
+# A records file for a catalog without site.dns and site.acme: public records
+# only. Used by the run "dns_off".
+schema: 1
+public:
+  example.org:
+    records:
+      www: { a: 203.0.113.10 }

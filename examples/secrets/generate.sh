@@ -4,7 +4,7 @@
 #
 # The values are invented and nobody needs to read them again, so the two age
 # keys are made here and thrown away: the repository holds no private key.
-# bin/secrets and the tests read key names and recipients only, which SOPS
+# kit secrets and the tests read key names and recipients only, which SOPS
 # leaves in plain text. To change the example's keys, change them below and
 # run this again (needs sops and age-keygen); then update inventory.json and
 # expected.json.

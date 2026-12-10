@@ -1,5 +1,5 @@
 # A records file with nothing that points outside itself. Used by
-# ci/check-dns.sh.
+# the tests of kit dns (internal/cli/dnscmd).
 schema: 1
 public:
   example.org:

@@ -1,6 +1,4 @@
-# expect-output: records
 # expect-error: public.example.org.records.www.other.TXT
-# schema: invalid
 schema: 1
 public:
   example.org:

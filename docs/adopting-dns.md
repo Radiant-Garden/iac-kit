@@ -12,7 +12,7 @@ answers. Each step ends in something you can check.
 ## 1. List the zones
 
 ```sh
-bin/dns-listing-hetzner --token-env MAIN example.org --token-env ACME acme.example.com > listing.json
+kit dns listing hetzner --token-env MAIN example.org --token-env ACME acme.example.com > listing.json
 ```
 
 - One token per Hetzner project; a zone is found only with its project's
@@ -22,9 +22,9 @@ bin/dns-listing-hetzner --token-env MAIN example.org --token-env ACME acme.examp
 ## 2. Write the records file from the listing
 
 ```sh
-bin/dns init listing.json > dns/records.yml
-bin/dns check
-bin/dns audit listing.json        # 0 differences
+kit dns init listing.json > dns/records.yml
+kit dns check
+kit dns audit listing.json        # 0 differences
 ```
 
 `init` states every record as its zone holds it. It leaves out what the file
@@ -49,7 +49,7 @@ audit. From now on a broken rule fails the plan. Nothing is written yet.
 
 ```sh
 tofu output -json dns_addresses > addresses.json
-bin/dns --addresses addresses.json audit listing.json     # 0 differences
+kit dns --addresses addresses.json audit listing.json     # 0 differences
 ```
 
 - **Trap: the IPv6 address.** What a provider calls the IPv6 address of a
@@ -67,8 +67,8 @@ fault to fix after step 5.
 ## 4. Look at what the rules do not catch
 
 ```sh
-bin/dns lint
-bin/dns probe --connect
+kit dns lint
+kit dns probe --connect
 ```
 
 `lint` warns about a weak SPF, mail without DMARC, a misspelled report
@@ -98,7 +98,7 @@ record.
 One `dns-hetzner` call per zone. Then:
 
 ```sh
-tofu show -json | bin/dns takeover --state - listing.json
+tofu show -json | kit dns takeover --state - listing.json
 ```
 
 prints a `moved` block for every record set the state manages today and one

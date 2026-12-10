@@ -1,6 +1,4 @@
-# expect-output: zones
 # expect-error: mail can only be none (the domain sends and receives no mail); state other mail records one by one: public.example.org.mail = hosted
-# schema: invalid
 schema: 1
 public:
   example.org:

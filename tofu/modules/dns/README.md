@@ -1,21 +1,24 @@
 # dns
 
-One list of every DNS record of a repository. Outputs only: no resources, no
-providers. It merges two sources:
+One list of every DNS record of a repository. Outputs only: no resources. The
+kit's program (`bin/kit`, built from the same checkout as this module) checks
+the records file and derives the list; the module starts it through the
+`external` data source and binds the addresses only OpenTofu knows. It merges
+two sources:
 
 - the **catalog**: the names it derives (instance names, aliases, routed
   devices, challenge names);
 - the **records file** (`dns/records.yml`): every other record, public and
   internal.
 
-Drivers write from this list and `bin/dns` shows it, so nothing computes a
+Drivers write from this list and `kit dns` shows it, so nothing computes a
 record a second time.
 
 ```hcl
 module "dns" {
   source  = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/dns?ref=v0.6.0"
-  records = yamldecode(file("${path.module}/dns/records.yml"))
-  catalog = module.catalog
+  file    = "${path.module}/dns/records.yml"
+  catalog = module.catalog # the catalog is evaluated once: its model is handed on
 
   # The addresses the file marks `tofu`, from the resources that own them:
   # the address the server answers on.
@@ -37,7 +40,7 @@ and [`expected.json`](../../../examples/dns/expected.json).
 DNS is a job a repository hands to the kit or not. One that manages its DNS
 elsewhere has no records file and does not call this module. For one whose
 zones grew by hand, [Taking a repository's DNS into code](../../../docs/adopting-dns.md)
-is the path, step by step; `bin/dns init` writes the first records file from
+is the path, step by step; `kit dns init` writes the first records file from
 what the zones hold.
 
 ## The records file
@@ -100,7 +103,7 @@ internal:                              # zones only clients inside can resolve
   default applies.
 - **`note`** says in one line why a record exists
   (`vpn: { to: office, note: "VPN gateway, asked for by the network team" }`).
-  `bin/dns list` and `show` print it, and a driver may write it where the
+  `kit dns list` and `show` print it, and a driver may write it where the
   record is kept. The question a note answers is the one that takes longest
   later: who made this, and what breaks when it goes.
 - **`protect: true`** on a public record asks for the name's records to be
@@ -140,25 +143,33 @@ What comes from the catalog:
 
 ## Rules
 
-Each rule is a precondition on the output named, with its own message.
+Each rule has its own message, which names every place that breaks it with
+file and line. All but two are in the program (`internal/records`): a broken
+file fails the plan under "External Program Execution Failed", and `kit dns
+check` says the same. The two on what a root gives are preconditions here,
+since those values can be unknown until apply: `addresses` (the root gives
+exactly the addresses marked `tofu`) and `records` (no `aaaa` from the root
+ends in `::`; the program checks the ones written in the file).
 
-| Output | Rule |
+| About | Rule |
 |---|---|
-| `zones` | `schema` is 1; no unknown keys; `addresses`, `public`, `internal`, zones and records are maps; a zone is a domain name and a record name is relative, in lowercase; `mail` is `none`; internal zones need `site.dns` in the catalog; with challenge names in the catalog, the services domain and the challenge zone are declared public zones |
-| `addresses` | an address has `a`, `aaaa` or both; `a` is IPv4 and `aaaa` IPv6; `to` names a declared address; a declared address is used; the root gives exactly the addresses marked `tofu` |
-| `records` | a record has at least one value; a `note` is one line of at most 255 characters; `a` is IPv4 and `aaaa` IPv6; no `aaaa` ends in `::`; an `mx` is `<priority> <host>` with a full name; no TXT where an ACME client writes; a type under `other` is in capitals and none of the types with a field of their own; a `ttl` is stated for a type the record has, at least 60; no name and type twice; a name with a CNAME has no other record; a name the catalog derives gets no record from the file; a public record of the services domain does not have a name the catalog uses inside; `mail: none` and a stated MX, SPF or DMARC do not go together; a CNAME without a dot points at a name that exists in the zone; the address of a routed device is not stated a second time |
+| zones | `schema` is 1; no unknown keys; `addresses`, `public`, `internal`, zones and records are maps; a zone is a domain name and a record name is relative, in lowercase; `mail` is `none`; internal zones need `site.dns` in the catalog; with challenge names in the catalog, the services domain and the challenge zone are declared public zones |
+| addresses | an address has `a`, `aaaa` or both; `a` is IPv4 and `aaaa` IPv6; `to` names a declared address; a declared address is used; the root gives exactly the addresses marked `tofu` |
+| records | a record has at least one value; a `note` is one line of at most 255 characters; `a` is IPv4 and `aaaa` IPv6; no `aaaa` ends in `::`; an `mx` is `<priority> <host>` with a full name; no TXT where an ACME client writes; a TXT value is printable ASCII; a type under `other` is in capitals and none of the types with a field of their own; a `ttl` is stated for a type the record has, at least 60; no name and type twice; a name with a CNAME has no other record; a name the catalog derives gets no record from the file; a public record of the services domain does not have a name the catalog uses inside; `mail: none` and a stated MX, SPF or DMARC do not go together; a CNAME without a dot points at a name that exists in the zone; the address of a routed device is not stated a second time |
 
 Every rule has a file in [`examples/dns/invalid/`](../../../examples/dns/invalid/)
-that must fail the plan with that rule's message and no other. The one rule
-that needs a root (`addresses` given by it) is tested in the module's tests.
+that must give that rule's message and no other (`go test ./internal/records`);
+the two rules on a root's addresses are tested in the module's tests.
 
-The module is the authoritative validator; the JSON Schema
-([`schema/dns.v1.schema.json`](../../../schema/dns.v1.schema.json)) covers
-structure and types.
+The program is the gate. The JSON Schema
+([`schema/dns.v1.schema.json`](../../../schema/dns.v1.schema.json)) runs as a
+net behind the rules: it reports what no rule has a message of its own for
+(an unknown key, a wrong type), and a mistake a rule reports is not reported
+twice.
 
 ## Comparing with the real zones
 
-A list in code is worth as much as its match with reality. `bin/dns audit`
+A list in code is worth as much as its match with reality. `kit dns audit`
 compares the list with **listings** of what zones really hold:
 
 ```json
@@ -180,7 +191,7 @@ compared.
 
 A record whose value comes from OpenTofu is compared by name and type, and by
 value too when `--addresses` gives the root's addresses.
-[`bin/dns-listing-hetzner`](../../../bin/dns-listing-hetzner) makes a listing
+`kit dns listing hetzner` makes a listing
 of public zones at Hetzner; zones in several projects go into one call, each
 project's zones after the variable that holds its token
 (`--token-env MAIN example.org --token-env ACME acme.example.com`).
@@ -203,7 +214,7 @@ type.
 
 ## What the rules do not catch
 
-`bin/dns lint` warns about what the rules allow and is still likely a
+`kit dns lint` warns about what the rules allow and is still likely a
 mistake. It never fails; a person decides.
 
 - an SPF record that ends in `?all`, `~all` or `+all`, or has no `all`;
@@ -221,7 +232,7 @@ answer: a zone with web names (the zone itself, `www`) and no CAA record.
 Without one, any certificate authority may issue for the domain; with one,
 it has to name every authority in use.
 
-`bin/dns probe` asks the network about what the file points at outside
+`kit dns probe` asks the network about what the file points at outside
 itself: every CNAME target, MX host and DMARC report domain that lies in none
 of the file's zones. A target that is gone is more than untidy: whoever
 registers it next answers under your name.

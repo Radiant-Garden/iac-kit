@@ -1,6 +1,4 @@
-# expect-output: zones
 # expect-error: the services domain and the challenge zone must be declared public zones: public.acme.example.com
-# schema: valid
 schema: 1
 public:
   svc.example.org: {}

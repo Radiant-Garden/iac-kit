@@ -1,6 +1,4 @@
-# expect-output: routed
 # expect-error: resource names must be unique across networks: printer (office, plant)
-# schema: valid
 schema: 1
 site:
   domains: { services: svc.example.org }

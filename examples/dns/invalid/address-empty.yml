@@ -1,6 +1,4 @@
-# expect-output: addresses
 # expect-error: an address needs a, aaaa or both: web
-# schema: invalid
 schema: 1
 addresses:
   web: {}

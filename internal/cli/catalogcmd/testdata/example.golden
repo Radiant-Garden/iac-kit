@@ -1,0 +1,1692 @@
+$ kit catalog check
+ok: 4 apps, 2 routed resources, 7 instances, 13 names, 4 sign-in registrations
+[exit 0]
+
+$ kit catalog --json check
+{
+  "apps": 4,
+  "instances": 7,
+  "names": 13,
+  "registrations": 4,
+  "routed": 2,
+  "valid": true
+}
+[exit 0]
+
+$ kit catalog apps
+APP       ROLES                                 INSTANCES
+metrics   scrape: tcp/9100                      metrics-01-prod
+resolver  user: tcp/53,udp/53,tcp/853           resolver-01-prod,resolver-02-prod
+tracker   user: tcp/443                         tracker-01-staging
+wiki      admin: tcp/443,tcp/22; user: tcp/443  wiki-01-dev,wiki-01-prod,wiki-02-prod
+[exit 0]
+
+$ kit catalog --json apps
+{
+  "metrics": {
+    "access": {
+      "scrape": {
+        "group": "metrics-scrape",
+        "groups": [],
+        "ports": [
+          "tcp/9100"
+        ]
+      }
+    },
+    "aliases": {},
+    "description": "",
+    "group": "app-metrics",
+    "instances": [
+      "metrics-01-prod"
+    ],
+    "role": "metrics",
+    "sign_in": null,
+    "size": null
+  },
+  "resolver": {
+    "access": {
+      "user": {
+        "group": "resolver-user",
+        "groups": [
+          "staff"
+        ],
+        "ports": [
+          "tcp/53",
+          "udp/53",
+          "tcp/853"
+        ]
+      }
+    },
+    "aliases": {
+      "resolver": "resolver-01-prod"
+    },
+    "description": "Internal DNS resolver",
+    "group": "app-resolver",
+    "instances": [
+      "resolver-01-prod",
+      "resolver-02-prod"
+    ],
+    "role": "resolver",
+    "sign_in": null,
+    "size": {
+      "cores": 1,
+      "disk": 8,
+      "memory": 1024
+    }
+  },
+  "tracker": {
+    "access": {
+      "user": {
+        "group": "tracker-user",
+        "groups": [
+          "staff",
+          "contractors"
+        ],
+        "ports": [
+          "tcp/443"
+        ]
+      }
+    },
+    "aliases": {
+      "tracker-staging": "tracker-01-staging"
+    },
+    "description": "Issue tracker",
+    "group": "app-tracker",
+    "instances": [
+      "tracker-01-staging"
+    ],
+    "role": "issue_tracker",
+    "sign_in": {
+      "id_token_claims": [
+        "auth_time",
+        "login_hint"
+      ],
+      "local": null,
+      "redirect_paths": [
+        "/auth/callback",
+        "/"
+      ],
+      "refresh_tokens": true,
+      "roles": {}
+    },
+    "size": null
+  },
+  "wiki": {
+    "access": {
+      "admin": {
+        "group": "wiki-admin",
+        "groups": [],
+        "ports": [
+          "tcp/443",
+          "tcp/22"
+        ]
+      },
+      "user": {
+        "group": "wiki-user",
+        "groups": [
+          "staff"
+        ],
+        "ports": [
+          "tcp/443"
+        ]
+      }
+    },
+    "aliases": {
+      "wiki": "wiki-01-prod",
+      "wiki-dev": "wiki-01-dev",
+      "wiki-next": "wiki-02-prod"
+    },
+    "description": "Team wiki",
+    "group": "app-wiki",
+    "instances": [
+      "wiki-01-dev",
+      "wiki-01-prod",
+      "wiki-02-prod"
+    ],
+    "role": "wiki",
+    "sign_in": {
+      "id_token_claims": [],
+      "local": "http://localhost:8080",
+      "redirect_paths": [
+        "/oauth/callback"
+      ],
+      "refresh_tokens": false,
+      "roles": {
+        "wiki.editor": "Edits pages",
+        "wiki.reader": "Reads pages"
+      }
+    },
+    "size": null
+  }
+}
+[exit 0]
+
+$ kit catalog app wiki
+app wiki – Team wiki
+  role:      wiki
+  group:     app-wiki
+  roles:
+    admin: tcp/443, tcp/22, user group wiki-admin
+    user: tcp/443, user group wiki-user, also held by staff
+  policies:  wiki-admin to app-wiki (tcp); wiki-user to app-wiki (tcp)
+  sign-in:   wiki-dev, wiki-local, wiki-prod
+  instances:
+    wiki-01-dev  apps-02  wiki-01-dev.svc.example.org, wiki-dev.svc.example.org
+    wiki-01-prod  apps-01  wiki-01-prod.svc.example.org, wiki.svc.example.org
+    wiki-02-prod  apps-01  wiki-02-prod.svc.example.org, wiki-next.svc.example.org
+[exit 0]
+
+$ kit catalog --json app wiki
+{
+  "access": {
+    "admin": {
+      "group": "wiki-admin",
+      "groups": [],
+      "ports": [
+        "tcp/443",
+        "tcp/22"
+      ]
+    },
+    "user": {
+      "group": "wiki-user",
+      "groups": [
+        "staff"
+      ],
+      "ports": [
+        "tcp/443"
+      ]
+    }
+  },
+  "aliases": {
+    "wiki": "wiki-01-prod",
+    "wiki-dev": "wiki-01-dev",
+    "wiki-next": "wiki-02-prod"
+  },
+  "app": "wiki",
+  "description": "Team wiki",
+  "group": "app-wiki",
+  "instances": [
+    {
+      "aliases": [
+        "wiki-dev"
+      ],
+      "app": "wiki",
+      "compose_project": "wiki-01-dev",
+      "env": "dev",
+      "fqdn": "wiki-01-dev.svc.example.org",
+      "guest": null,
+      "host": "apps-02",
+      "hostnames": [
+        "wiki-01-dev.svc.example.org",
+        "wiki-dev.svc.example.org"
+      ],
+      "name": "wiki-01-dev",
+      "networks": [],
+      "upstream": "127.0.0.1:3000"
+    },
+    {
+      "aliases": [
+        "wiki"
+      ],
+      "app": "wiki",
+      "compose_project": "wiki",
+      "env": "prod",
+      "fqdn": "wiki-01-prod.svc.example.org",
+      "guest": null,
+      "host": "apps-01",
+      "hostnames": [
+        "wiki-01-prod.svc.example.org",
+        "wiki.svc.example.org"
+      ],
+      "name": "wiki-01-prod",
+      "networks": [],
+      "upstream": "wiki:8080"
+    },
+    {
+      "aliases": [
+        "wiki-next"
+      ],
+      "app": "wiki",
+      "compose_project": "wiki-02-prod",
+      "env": "prod",
+      "fqdn": "wiki-02-prod.svc.example.org",
+      "guest": null,
+      "host": "apps-01",
+      "hostnames": [
+        "wiki-02-prod.svc.example.org",
+        "wiki-next.svc.example.org"
+      ],
+      "name": "wiki-02-prod",
+      "networks": [],
+      "upstream": "wiki:8080"
+    }
+  ],
+  "policies": {
+    "wiki/admin/tcp": {
+      "destination": "app-wiki",
+      "kind": "app",
+      "name": "wiki-admin to app-wiki (tcp)",
+      "ports": [
+        "443",
+        "22"
+      ],
+      "protocol": "tcp",
+      "role": "admin",
+      "sources": [
+        "wiki-admin"
+      ],
+      "thing": "wiki"
+    },
+    "wiki/user/tcp": {
+      "destination": "app-wiki",
+      "kind": "app",
+      "name": "wiki-user to app-wiki (tcp)",
+      "ports": [
+        "443"
+      ],
+      "protocol": "tcp",
+      "role": "user",
+      "sources": [
+        "wiki-user",
+        "staff"
+      ],
+      "thing": "wiki"
+    }
+  },
+  "role": "wiki",
+  "sign_in": {
+    "id_token_claims": [],
+    "local": "http://localhost:8080",
+    "redirect_paths": [
+      "/oauth/callback"
+    ],
+    "refresh_tokens": false,
+    "roles": {
+      "wiki.editor": "Edits pages",
+      "wiki.reader": "Reads pages"
+    }
+  },
+  "size": null
+}
+[exit 0]
+
+$ kit catalog app tracker
+app tracker – Issue tracker
+  role:      issue_tracker
+  group:     app-tracker
+  roles:
+    user: tcp/443, user group tracker-user, also held by staff, contractors
+  policies:  tracker-user to app-tracker (tcp)
+  sign-in:   tracker-staging
+  instances:
+    tracker-01-staging  apps-02  tracker-01-staging.svc.example.org, tracker-staging.svc.example.org
+[exit 0]
+
+$ kit catalog app nope
+catalog app: no app "nope" in catalog.yml
+[exit 1]
+
+$ kit catalog app
+catalog app: needs an argument
+[exit 2]
+
+$ kit catalog routed
+RESOURCE  NETWORK  ADDRESS         ROLES
+machines  office   192.0.2.128/25  admin: all; user: tcp/443
+printer   office   192.0.2.50      admin: tcp/80,tcp/443,tcp/631,tcp/9100; user: tcp/631,tcp/9100
+[exit 0]
+
+$ kit catalog --json routed
+{
+  "networks": {
+    "office": {
+      "resources": [
+        "machines",
+        "printer"
+      ],
+      "routers": [
+        "router-01",
+        "router-02"
+      ]
+    }
+  },
+  "resources": {
+    "machines": {
+      "access": {
+        "admin": {
+          "group": "machines-admin",
+          "groups": [],
+          "ports": [
+            "all"
+          ]
+        },
+        "user": {
+          "group": "machines-user",
+          "groups": [],
+          "ports": [
+            "tcp/443"
+          ]
+        }
+      },
+      "address": null,
+      "description": "Machine network",
+      "fqdn": null,
+      "group": "res-machines",
+      "name": "machines",
+      "network": "office",
+      "range": "192.0.2.128/25"
+    },
+    "printer": {
+      "access": {
+        "admin": {
+          "group": "printer-admin",
+          "groups": [],
+          "ports": [
+            "tcp/80",
+            "tcp/443",
+            "tcp/631",
+            "tcp/9100"
+          ]
+        },
+        "user": {
+          "group": "printer-user",
+          "groups": [
+            "staff"
+          ],
+          "ports": [
+            "tcp/631",
+            "tcp/9100"
+          ]
+        }
+      },
+      "address": "192.0.2.50",
+      "description": "Printer on the first floor",
+      "fqdn": "printer.svc.example.org",
+      "group": "res-printer",
+      "name": "printer",
+      "network": "office",
+      "range": null
+    }
+  }
+}
+[exit 0]
+
+$ kit catalog groups
+GROUP           WHAT
+contractors     general, local
+staff           general, directory
+machines-admin  role admin of resource machines
+machines-user   role user of resource machines
+metrics-scrape  role scrape of app metrics
+printer-admin   role admin of resource printer
+printer-user    role user of resource printer
+resolver-user   role user of app resolver
+tracker-user    role user of app tracker
+wiki-admin      role admin of app wiki
+wiki-user       role user of app wiki
+[exit 0]
+
+$ kit catalog instance wiki-01-prod
+instance wiki-01-prod (app wiki, env prod)
+  host:            apps-01
+  upstream:        wiki:8080
+  compose project: wiki (/opt/wiki)
+  names:
+    wiki-01-prod.svc.example.org  (ACME: _acme-challenge → wiki-01-prod-svc-example-org.acme.example.com)
+    wiki.svc.example.org  (ACME: _acme-challenge → wiki-svc-example-org.acme.example.com)
+[exit 0]
+
+$ kit catalog instance resolver-02-prod
+instance resolver-02-prod (app resolver, env prod)
+  guest:           proxmox-lxc on pve-02, vm_id 202, ip 192.0.2.12
+  upstream:        127.0.0.1:8053
+  names:
+    resolver-02-prod.svc.example.org  (ACME: _acme-challenge → resolver-02-prod-svc-example-org.acme.example.com)
+[exit 0]
+
+$ kit catalog --json instance resolver-02-prod
+{
+  "acme": [
+    "resolver-02-prod-svc-example-org.acme.example.com"
+  ],
+  "aliases": [],
+  "app": "resolver",
+  "compose_project": null,
+  "env": "prod",
+  "fqdn": "resolver-02-prod.svc.example.org",
+  "guest": {
+    "ip": "192.0.2.12",
+    "node": "pve-02",
+    "platform": "proxmox-lxc",
+    "vm_id": 202
+  },
+  "guest_placement": {
+    "app": "resolver",
+    "ip": "192.0.2.12",
+    "node": "pve-02",
+    "platform": "proxmox-lxc",
+    "size": {
+      "cores": 1,
+      "disk": 8,
+      "memory": 1024
+    },
+    "vm_id": 202
+  },
+  "host": null,
+  "hostnames": [
+    "resolver-02-prod.svc.example.org"
+  ],
+  "name": "resolver-02-prod",
+  "networks": [],
+  "upstream": "127.0.0.1:8053"
+}
+[exit 0]
+
+$ kit catalog instance tracker-01-staging
+instance tracker-01-staging (app tracker, env staging)
+  host:            apps-02
+  upstream:        unix//run/tracker/http.sock
+  compose project: tracker-01-staging (/opt/tracker-01-staging)
+  networks:        edge
+  names:
+    tracker-01-staging.svc.example.org  (ACME: _acme-challenge → tracker-01-staging-svc-example-org.acme.example.com)
+    tracker-staging.svc.example.org  (ACME: _acme-challenge → tracker-staging-svc-example-org.acme.example.com)
+[exit 0]
+
+$ kit catalog host apps-01
+INSTANCE         APP      RUNS AS            UPSTREAM   NAMES
+metrics-01-prod  metrics  container sidecar  -          metrics-01-prod.svc.example.org
+wiki-01-prod     wiki     container sidecar  wiki:8080  wiki-01-prod.svc.example.org,wiki.svc.example.org
+wiki-02-prod     wiki     container sidecar  wiki:8080  wiki-02-prod.svc.example.org,wiki-next.svc.example.org
+[exit 0]
+
+$ kit catalog host pve-01
+INSTANCE          APP       RUNS AS            UPSTREAM  NAMES
+resolver-01-prod  resolver  guest proxmox-lxc  -         resolver-01-prod.svc.example.org,resolver.svc.example.org
+[exit 0]
+
+$ kit catalog --json host apps-02
+[
+  {
+    "aliases": [
+      "tracker-staging"
+    ],
+    "app": "tracker",
+    "compose_project": "tracker-01-staging",
+    "env": "staging",
+    "fqdn": "tracker-01-staging.svc.example.org",
+    "guest": null,
+    "host": "apps-02",
+    "hostnames": [
+      "tracker-01-staging.svc.example.org",
+      "tracker-staging.svc.example.org"
+    ],
+    "name": "tracker-01-staging",
+    "networks": [
+      "edge"
+    ],
+    "upstream": "unix//run/tracker/http.sock"
+  },
+  {
+    "aliases": [
+      "wiki-dev"
+    ],
+    "app": "wiki",
+    "compose_project": "wiki-01-dev",
+    "env": "dev",
+    "fqdn": "wiki-01-dev.svc.example.org",
+    "guest": null,
+    "host": "apps-02",
+    "hostnames": [
+      "wiki-01-dev.svc.example.org",
+      "wiki-dev.svc.example.org"
+    ],
+    "name": "wiki-01-dev",
+    "networks": [],
+    "upstream": "127.0.0.1:3000"
+  }
+]
+[exit 0]
+
+$ kit catalog name wiki
+wiki.svc.example.org
+  alias → wiki-01-prod.svc.example.org
+  app:     wiki, roles: admin (tcp/443, tcp/22); user (tcp/443)
+  runs on: apps-01
+  ACME:    _acme-challenge.wiki.svc.example.org → wiki-svc-example-org.acme.example.com
+[exit 0]
+
+$ kit catalog name wiki-01-prod
+wiki-01-prod.svc.example.org
+  instance name → the NetBird peer wiki-01-prod
+  app:     wiki, roles: admin (tcp/443, tcp/22); user (tcp/443)
+  runs on: apps-01
+  ACME:    _acme-challenge.wiki-01-prod.svc.example.org → wiki-01-prod-svc-example-org.acme.example.com
+[exit 0]
+
+$ kit catalog name printer
+printer.svc.example.org
+  routed device → 192.0.2.50
+  network: office, through router-01, router-02
+  roles:   admin (tcp/80, tcp/443, tcp/631, tcp/9100); user (tcp/631, tcp/9100)
+[exit 0]
+
+$ kit catalog --json name printer
+{
+  "access": {
+    "admin": {
+      "group": "printer-admin",
+      "groups": [],
+      "ports": [
+        "tcp/80",
+        "tcp/443",
+        "tcp/631",
+        "tcp/9100"
+      ]
+    },
+    "user": {
+      "group": "printer-user",
+      "groups": [
+        "staff"
+      ],
+      "ports": [
+        "tcp/631",
+        "tcp/9100"
+      ]
+    }
+  },
+  "fqdn": "printer.svc.example.org",
+  "instance": null,
+  "name": "printer",
+  "network": "office",
+  "resource": "printer",
+  "target": "192.0.2.50",
+  "type": "A"
+}
+[exit 0]
+
+$ kit catalog --json name wiki-next
+{
+  "access": {
+    "admin": {
+      "group": "wiki-admin",
+      "groups": [],
+      "ports": [
+        "tcp/443",
+        "tcp/22"
+      ]
+    },
+    "user": {
+      "group": "wiki-user",
+      "groups": [
+        "staff"
+      ],
+      "ports": [
+        "tcp/443"
+      ]
+    }
+  },
+  "acme": {
+    "label": "wiki-next-svc-example-org",
+    "name": "wiki-next",
+    "target": "wiki-next-svc-example-org.acme.example.com"
+  },
+  "app": "wiki",
+  "fqdn": "wiki-next.svc.example.org",
+  "instance": "wiki-02-prod",
+  "name": "wiki-next",
+  "resource": null,
+  "target": "wiki-02-prod.svc.example.org",
+  "type": "CNAME"
+}
+[exit 0]
+
+$ kit catalog name nope
+catalog name: no name "nope" in catalog.yml
+[exit 1]
+
+$ kit catalog access contractors
+THING    ROLE  PORTS    POLICY
+tracker  user  tcp/443  tracker-user to app-tracker (tcp)
+[exit 0]
+
+$ kit catalog access wiki-admin
+THING  ROLE   PORTS       POLICY
+wiki   admin  tcp/443,22  wiki-admin to app-wiki (tcp)
+[exit 0]
+
+$ kit catalog access machines-admin
+THING     ROLE   PORTS  POLICY
+machines  admin  all    machines-admin to res-machines (all)
+[exit 0]
+
+$ kit catalog --json access staff
+[
+  {
+    "destination": "res-printer",
+    "kind": "resource",
+    "name": "printer-user to res-printer (tcp)",
+    "ports": [
+      "631",
+      "9100"
+    ],
+    "protocol": "tcp",
+    "role": "user",
+    "sources": [
+      "printer-user",
+      "staff"
+    ],
+    "thing": "printer"
+  },
+  {
+    "destination": "app-resolver",
+    "kind": "app",
+    "name": "resolver-user to app-resolver (tcp)",
+    "ports": [
+      "53",
+      "853"
+    ],
+    "protocol": "tcp",
+    "role": "user",
+    "sources": [
+      "resolver-user",
+      "staff"
+    ],
+    "thing": "resolver"
+  },
+  {
+    "destination": "app-resolver",
+    "kind": "app",
+    "name": "resolver-user to app-resolver (udp)",
+    "ports": [
+      "53"
+    ],
+    "protocol": "udp",
+    "role": "user",
+    "sources": [
+      "resolver-user",
+      "staff"
+    ],
+    "thing": "resolver"
+  },
+  {
+    "destination": "app-tracker",
+    "kind": "app",
+    "name": "tracker-user to app-tracker (tcp)",
+    "ports": [
+      "443"
+    ],
+    "protocol": "tcp",
+    "role": "user",
+    "sources": [
+      "tracker-user",
+      "staff",
+      "contractors"
+    ],
+    "thing": "tracker"
+  },
+  {
+    "destination": "app-wiki",
+    "kind": "app",
+    "name": "wiki-user to app-wiki (tcp)",
+    "ports": [
+      "443"
+    ],
+    "protocol": "tcp",
+    "role": "user",
+    "sources": [
+      "wiki-user",
+      "staff"
+    ],
+    "thing": "wiki"
+  }
+]
+[exit 0]
+
+$ kit catalog sign-in
+tracker-staging  (env staging)
+  https://tracker-01-staging.svc.example.org/auth/callback
+  https://tracker-01-staging.svc.example.org/
+  https://tracker-staging.svc.example.org/auth/callback
+  https://tracker-staging.svc.example.org/
+wiki-dev  (env dev)
+  https://wiki-01-dev.svc.example.org/oauth/callback
+  https://wiki-dev.svc.example.org/oauth/callback
+wiki-local  (local, public client)
+  http://localhost:8080/oauth/callback
+wiki-prod  (env prod)
+  https://wiki-01-prod.svc.example.org/oauth/callback
+  https://wiki-02-prod.svc.example.org/oauth/callback
+  https://wiki.svc.example.org/oauth/callback
+  https://wiki-next.svc.example.org/oauth/callback
+[exit 0]
+
+$ kit catalog sign-in wiki
+wiki-dev  (env dev)
+  https://wiki-01-dev.svc.example.org/oauth/callback
+  https://wiki-dev.svc.example.org/oauth/callback
+wiki-local  (local, public client)
+  http://localhost:8080/oauth/callback
+wiki-prod  (env prod)
+  https://wiki-01-prod.svc.example.org/oauth/callback
+  https://wiki-02-prod.svc.example.org/oauth/callback
+  https://wiki.svc.example.org/oauth/callback
+  https://wiki-next.svc.example.org/oauth/callback
+[exit 0]
+
+$ kit catalog --json sign-in tracker
+{
+  "tracker-staging": {
+    "app": "tracker",
+    "env": "staging",
+    "id_token_claims": [
+      "auth_time",
+      "login_hint"
+    ],
+    "local": false,
+    "redirect_uris": [
+      "https://tracker-01-staging.svc.example.org/auth/callback",
+      "https://tracker-01-staging.svc.example.org/",
+      "https://tracker-staging.svc.example.org/auth/callback",
+      "https://tracker-staging.svc.example.org/"
+    ],
+    "refresh_tokens": true,
+    "roles": {},
+    "urls": [
+      "https://tracker-01-staging.svc.example.org",
+      "https://tracker-staging.svc.example.org"
+    ]
+  }
+}
+[exit 0]
+
+$ kit catalog hosts
+apps-01
+apps-02
+pve-01 (guest node)
+pve-02 (guest node)
+[exit 0]
+
+$ kit catalog --json hosts
+{
+  "guest_nodes": [
+    "pve-01",
+    "pve-02"
+  ],
+  "hosts": [
+    "apps-01",
+    "apps-02"
+  ]
+}
+[exit 0]
+
+$ kit catalog conventions
+alias_names: Outside prod an alias is <app>-<env>
+  dev: {app}-{env}
+  staging: {app}-{env}
+[exit 0]
+
+$ kit catalog --json conventions
+{
+  "alias_names": {
+    "description": "Outside prod an alias is <app>-<env>",
+    "patterns": {
+      "dev": "{app}-{env}",
+      "staging": "{app}-{env}"
+    }
+  }
+}
+[exit 0]
+
+$ kit catalog json
+{
+  "acme_names": {
+    "metrics-01-prod.svc.example.org": {
+      "label": "metrics-01-prod-svc-example-org",
+      "name": "metrics-01-prod",
+      "target": "metrics-01-prod-svc-example-org.acme.example.com"
+    },
+    "resolver-01-prod.svc.example.org": {
+      "label": "resolver-01-prod-svc-example-org",
+      "name": "resolver-01-prod",
+      "target": "resolver-01-prod-svc-example-org.acme.example.com"
+    },
+    "resolver-02-prod.svc.example.org": {
+      "label": "resolver-02-prod-svc-example-org",
+      "name": "resolver-02-prod",
+      "target": "resolver-02-prod-svc-example-org.acme.example.com"
+    },
+    "resolver.svc.example.org": {
+      "label": "resolver-svc-example-org",
+      "name": "resolver",
+      "target": "resolver-svc-example-org.acme.example.com"
+    },
+    "tracker-01-staging.svc.example.org": {
+      "label": "tracker-01-staging-svc-example-org",
+      "name": "tracker-01-staging",
+      "target": "tracker-01-staging-svc-example-org.acme.example.com"
+    },
+    "tracker-staging.svc.example.org": {
+      "label": "tracker-staging-svc-example-org",
+      "name": "tracker-staging",
+      "target": "tracker-staging-svc-example-org.acme.example.com"
+    },
+    "wiki-01-dev.svc.example.org": {
+      "label": "wiki-01-dev-svc-example-org",
+      "name": "wiki-01-dev",
+      "target": "wiki-01-dev-svc-example-org.acme.example.com"
+    },
+    "wiki-01-prod.svc.example.org": {
+      "label": "wiki-01-prod-svc-example-org",
+      "name": "wiki-01-prod",
+      "target": "wiki-01-prod-svc-example-org.acme.example.com"
+    },
+    "wiki-02-prod.svc.example.org": {
+      "label": "wiki-02-prod-svc-example-org",
+      "name": "wiki-02-prod",
+      "target": "wiki-02-prod-svc-example-org.acme.example.com"
+    },
+    "wiki-dev.svc.example.org": {
+      "label": "wiki-dev-svc-example-org",
+      "name": "wiki-dev",
+      "target": "wiki-dev-svc-example-org.acme.example.com"
+    },
+    "wiki-next.svc.example.org": {
+      "label": "wiki-next-svc-example-org",
+      "name": "wiki-next",
+      "target": "wiki-next-svc-example-org.acme.example.com"
+    },
+    "wiki.svc.example.org": {
+      "label": "wiki-svc-example-org",
+      "name": "wiki",
+      "target": "wiki-svc-example-org.acme.example.com"
+    }
+  },
+  "apps": {
+    "metrics": {
+      "access": {
+        "scrape": {
+          "group": "metrics-scrape",
+          "groups": [],
+          "ports": [
+            "tcp/9100"
+          ]
+        }
+      },
+      "aliases": {},
+      "description": "",
+      "group": "app-metrics",
+      "instances": [
+        "metrics-01-prod"
+      ],
+      "role": "metrics",
+      "sign_in": null,
+      "size": null
+    },
+    "resolver": {
+      "access": {
+        "user": {
+          "group": "resolver-user",
+          "groups": [
+            "staff"
+          ],
+          "ports": [
+            "tcp/53",
+            "udp/53",
+            "tcp/853"
+          ]
+        }
+      },
+      "aliases": {
+        "resolver": "resolver-01-prod"
+      },
+      "description": "Internal DNS resolver",
+      "group": "app-resolver",
+      "instances": [
+        "resolver-01-prod",
+        "resolver-02-prod"
+      ],
+      "role": "resolver",
+      "sign_in": null,
+      "size": {
+        "cores": 1,
+        "disk": 8,
+        "memory": 1024
+      }
+    },
+    "tracker": {
+      "access": {
+        "user": {
+          "group": "tracker-user",
+          "groups": [
+            "staff",
+            "contractors"
+          ],
+          "ports": [
+            "tcp/443"
+          ]
+        }
+      },
+      "aliases": {
+        "tracker-staging": "tracker-01-staging"
+      },
+      "description": "Issue tracker",
+      "group": "app-tracker",
+      "instances": [
+        "tracker-01-staging"
+      ],
+      "role": "issue_tracker",
+      "sign_in": {
+        "id_token_claims": [
+          "auth_time",
+          "login_hint"
+        ],
+        "local": null,
+        "redirect_paths": [
+          "/auth/callback",
+          "/"
+        ],
+        "refresh_tokens": true,
+        "roles": {}
+      },
+      "size": null
+    },
+    "wiki": {
+      "access": {
+        "admin": {
+          "group": "wiki-admin",
+          "groups": [],
+          "ports": [
+            "tcp/443",
+            "tcp/22"
+          ]
+        },
+        "user": {
+          "group": "wiki-user",
+          "groups": [
+            "staff"
+          ],
+          "ports": [
+            "tcp/443"
+          ]
+        }
+      },
+      "aliases": {
+        "wiki": "wiki-01-prod",
+        "wiki-dev": "wiki-01-dev",
+        "wiki-next": "wiki-02-prod"
+      },
+      "description": "Team wiki",
+      "group": "app-wiki",
+      "instances": [
+        "wiki-01-dev",
+        "wiki-01-prod",
+        "wiki-02-prod"
+      ],
+      "role": "wiki",
+      "sign_in": {
+        "id_token_claims": [],
+        "local": "http://localhost:8080",
+        "redirect_paths": [
+          "/oauth/callback"
+        ],
+        "refresh_tokens": false,
+        "roles": {
+          "wiki.editor": "Edits pages",
+          "wiki.reader": "Reads pages"
+        }
+      },
+      "size": null
+    }
+  },
+  "conventions": {
+    "alias_names": {
+      "description": "Outside prod an alias is <app>-<env>",
+      "patterns": {
+        "dev": "{app}-{env}",
+        "staging": "{app}-{env}"
+      }
+    }
+  },
+  "groups": {
+    "general": {
+      "contractors": "local",
+      "staff": "directory"
+    },
+    "roles": {
+      "machines-admin": {
+        "kind": "resource",
+        "role": "admin",
+        "thing": "machines"
+      },
+      "machines-user": {
+        "kind": "resource",
+        "role": "user",
+        "thing": "machines"
+      },
+      "metrics-scrape": {
+        "kind": "app",
+        "role": "scrape",
+        "thing": "metrics"
+      },
+      "printer-admin": {
+        "kind": "resource",
+        "role": "admin",
+        "thing": "printer"
+      },
+      "printer-user": {
+        "kind": "resource",
+        "role": "user",
+        "thing": "printer"
+      },
+      "resolver-user": {
+        "kind": "app",
+        "role": "user",
+        "thing": "resolver"
+      },
+      "tracker-user": {
+        "kind": "app",
+        "role": "user",
+        "thing": "tracker"
+      },
+      "wiki-admin": {
+        "kind": "app",
+        "role": "admin",
+        "thing": "wiki"
+      },
+      "wiki-user": {
+        "kind": "app",
+        "role": "user",
+        "thing": "wiki"
+      }
+    }
+  },
+  "guests": {
+    "resolver-01-prod": {
+      "app": "resolver",
+      "ip": "192.0.2.11",
+      "node": "pve-01",
+      "platform": "proxmox-lxc",
+      "size": {
+        "cores": 1,
+        "disk": 8,
+        "memory": 1024
+      },
+      "vm_id": 201
+    },
+    "resolver-02-prod": {
+      "app": "resolver",
+      "ip": "192.0.2.12",
+      "node": "pve-02",
+      "platform": "proxmox-lxc",
+      "size": {
+        "cores": 1,
+        "disk": 8,
+        "memory": 1024
+      },
+      "vm_id": 202
+    }
+  },
+  "instances": {
+    "metrics-01-prod": {
+      "aliases": [],
+      "app": "metrics",
+      "compose_project": "metrics-01-prod",
+      "env": "prod",
+      "fqdn": "metrics-01-prod.svc.example.org",
+      "guest": null,
+      "host": "apps-01",
+      "hostnames": [
+        "metrics-01-prod.svc.example.org"
+      ],
+      "name": "metrics-01-prod",
+      "networks": [],
+      "upstream": null
+    },
+    "resolver-01-prod": {
+      "aliases": [
+        "resolver"
+      ],
+      "app": "resolver",
+      "compose_project": null,
+      "env": "prod",
+      "fqdn": "resolver-01-prod.svc.example.org",
+      "guest": {
+        "ip": "192.0.2.11",
+        "node": "pve-01",
+        "platform": "proxmox-lxc",
+        "vm_id": 201
+      },
+      "host": null,
+      "hostnames": [
+        "resolver-01-prod.svc.example.org",
+        "resolver.svc.example.org"
+      ],
+      "name": "resolver-01-prod",
+      "networks": [],
+      "upstream": null
+    },
+    "resolver-02-prod": {
+      "aliases": [],
+      "app": "resolver",
+      "compose_project": null,
+      "env": "prod",
+      "fqdn": "resolver-02-prod.svc.example.org",
+      "guest": {
+        "ip": "192.0.2.12",
+        "node": "pve-02",
+        "platform": "proxmox-lxc",
+        "vm_id": 202
+      },
+      "host": null,
+      "hostnames": [
+        "resolver-02-prod.svc.example.org"
+      ],
+      "name": "resolver-02-prod",
+      "networks": [],
+      "upstream": "127.0.0.1:8053"
+    },
+    "tracker-01-staging": {
+      "aliases": [
+        "tracker-staging"
+      ],
+      "app": "tracker",
+      "compose_project": "tracker-01-staging",
+      "env": "staging",
+      "fqdn": "tracker-01-staging.svc.example.org",
+      "guest": null,
+      "host": "apps-02",
+      "hostnames": [
+        "tracker-01-staging.svc.example.org",
+        "tracker-staging.svc.example.org"
+      ],
+      "name": "tracker-01-staging",
+      "networks": [
+        "edge"
+      ],
+      "upstream": "unix//run/tracker/http.sock"
+    },
+    "wiki-01-dev": {
+      "aliases": [
+        "wiki-dev"
+      ],
+      "app": "wiki",
+      "compose_project": "wiki-01-dev",
+      "env": "dev",
+      "fqdn": "wiki-01-dev.svc.example.org",
+      "guest": null,
+      "host": "apps-02",
+      "hostnames": [
+        "wiki-01-dev.svc.example.org",
+        "wiki-dev.svc.example.org"
+      ],
+      "name": "wiki-01-dev",
+      "networks": [],
+      "upstream": "127.0.0.1:3000"
+    },
+    "wiki-01-prod": {
+      "aliases": [
+        "wiki"
+      ],
+      "app": "wiki",
+      "compose_project": "wiki",
+      "env": "prod",
+      "fqdn": "wiki-01-prod.svc.example.org",
+      "guest": null,
+      "host": "apps-01",
+      "hostnames": [
+        "wiki-01-prod.svc.example.org",
+        "wiki.svc.example.org"
+      ],
+      "name": "wiki-01-prod",
+      "networks": [],
+      "upstream": "wiki:8080"
+    },
+    "wiki-02-prod": {
+      "aliases": [
+        "wiki-next"
+      ],
+      "app": "wiki",
+      "compose_project": "wiki-02-prod",
+      "env": "prod",
+      "fqdn": "wiki-02-prod.svc.example.org",
+      "guest": null,
+      "host": "apps-01",
+      "hostnames": [
+        "wiki-02-prod.svc.example.org",
+        "wiki-next.svc.example.org"
+      ],
+      "name": "wiki-02-prod",
+      "networks": [],
+      "upstream": "wiki:8080"
+    }
+  },
+  "policies": {
+    "machines/admin/all": {
+      "destination": "res-machines",
+      "kind": "resource",
+      "name": "machines-admin to res-machines (all)",
+      "ports": [],
+      "protocol": "all",
+      "role": "admin",
+      "sources": [
+        "machines-admin"
+      ],
+      "thing": "machines"
+    },
+    "machines/user/tcp": {
+      "destination": "res-machines",
+      "kind": "resource",
+      "name": "machines-user to res-machines (tcp)",
+      "ports": [
+        "443"
+      ],
+      "protocol": "tcp",
+      "role": "user",
+      "sources": [
+        "machines-user"
+      ],
+      "thing": "machines"
+    },
+    "metrics/scrape/tcp": {
+      "destination": "app-metrics",
+      "kind": "app",
+      "name": "metrics-scrape to app-metrics (tcp)",
+      "ports": [
+        "9100"
+      ],
+      "protocol": "tcp",
+      "role": "scrape",
+      "sources": [
+        "metrics-scrape"
+      ],
+      "thing": "metrics"
+    },
+    "printer/admin/tcp": {
+      "destination": "res-printer",
+      "kind": "resource",
+      "name": "printer-admin to res-printer (tcp)",
+      "ports": [
+        "80",
+        "443",
+        "631",
+        "9100"
+      ],
+      "protocol": "tcp",
+      "role": "admin",
+      "sources": [
+        "printer-admin"
+      ],
+      "thing": "printer"
+    },
+    "printer/user/tcp": {
+      "destination": "res-printer",
+      "kind": "resource",
+      "name": "printer-user to res-printer (tcp)",
+      "ports": [
+        "631",
+        "9100"
+      ],
+      "protocol": "tcp",
+      "role": "user",
+      "sources": [
+        "printer-user",
+        "staff"
+      ],
+      "thing": "printer"
+    },
+    "resolver/user/tcp": {
+      "destination": "app-resolver",
+      "kind": "app",
+      "name": "resolver-user to app-resolver (tcp)",
+      "ports": [
+        "53",
+        "853"
+      ],
+      "protocol": "tcp",
+      "role": "user",
+      "sources": [
+        "resolver-user",
+        "staff"
+      ],
+      "thing": "resolver"
+    },
+    "resolver/user/udp": {
+      "destination": "app-resolver",
+      "kind": "app",
+      "name": "resolver-user to app-resolver (udp)",
+      "ports": [
+        "53"
+      ],
+      "protocol": "udp",
+      "role": "user",
+      "sources": [
+        "resolver-user",
+        "staff"
+      ],
+      "thing": "resolver"
+    },
+    "tracker/user/tcp": {
+      "destination": "app-tracker",
+      "kind": "app",
+      "name": "tracker-user to app-tracker (tcp)",
+      "ports": [
+        "443"
+      ],
+      "protocol": "tcp",
+      "role": "user",
+      "sources": [
+        "tracker-user",
+        "staff",
+        "contractors"
+      ],
+      "thing": "tracker"
+    },
+    "wiki/admin/tcp": {
+      "destination": "app-wiki",
+      "kind": "app",
+      "name": "wiki-admin to app-wiki (tcp)",
+      "ports": [
+        "443",
+        "22"
+      ],
+      "protocol": "tcp",
+      "role": "admin",
+      "sources": [
+        "wiki-admin"
+      ],
+      "thing": "wiki"
+    },
+    "wiki/user/tcp": {
+      "destination": "app-wiki",
+      "kind": "app",
+      "name": "wiki-user to app-wiki (tcp)",
+      "ports": [
+        "443"
+      ],
+      "protocol": "tcp",
+      "role": "user",
+      "sources": [
+        "wiki-user",
+        "staff"
+      ],
+      "thing": "wiki"
+    }
+  },
+  "routed": {
+    "networks": {
+      "office": {
+        "resources": [
+          "machines",
+          "printer"
+        ],
+        "routers": [
+          "router-01",
+          "router-02"
+        ]
+      }
+    },
+    "resources": {
+      "machines": {
+        "access": {
+          "admin": {
+            "group": "machines-admin",
+            "groups": [],
+            "ports": [
+              "all"
+            ]
+          },
+          "user": {
+            "group": "machines-user",
+            "groups": [],
+            "ports": [
+              "tcp/443"
+            ]
+          }
+        },
+        "address": null,
+        "description": "Machine network",
+        "fqdn": null,
+        "group": "res-machines",
+        "name": "machines",
+        "network": "office",
+        "range": "192.0.2.128/25"
+      },
+      "printer": {
+        "access": {
+          "admin": {
+            "group": "printer-admin",
+            "groups": [],
+            "ports": [
+              "tcp/80",
+              "tcp/443",
+              "tcp/631",
+              "tcp/9100"
+            ]
+          },
+          "user": {
+            "group": "printer-user",
+            "groups": [
+              "staff"
+            ],
+            "ports": [
+              "tcp/631",
+              "tcp/9100"
+            ]
+          }
+        },
+        "address": "192.0.2.50",
+        "description": "Printer on the first floor",
+        "fqdn": "printer.svc.example.org",
+        "group": "res-printer",
+        "name": "printer",
+        "network": "office",
+        "range": null
+      }
+    }
+  },
+  "service_names": {
+    "metrics-01-prod.svc.example.org": {
+      "instance": "metrics-01-prod",
+      "name": "metrics-01-prod",
+      "resource": null,
+      "target": null,
+      "type": "CNAME"
+    },
+    "printer.svc.example.org": {
+      "instance": null,
+      "name": "printer",
+      "resource": "printer",
+      "target": "192.0.2.50",
+      "type": "A"
+    },
+    "resolver-01-prod.svc.example.org": {
+      "instance": "resolver-01-prod",
+      "name": "resolver-01-prod",
+      "resource": null,
+      "target": null,
+      "type": "CNAME"
+    },
+    "resolver-02-prod.svc.example.org": {
+      "instance": "resolver-02-prod",
+      "name": "resolver-02-prod",
+      "resource": null,
+      "target": null,
+      "type": "CNAME"
+    },
+    "resolver.svc.example.org": {
+      "instance": "resolver-01-prod",
+      "name": "resolver",
+      "resource": null,
+      "target": "resolver-01-prod.svc.example.org",
+      "type": "CNAME"
+    },
+    "tracker-01-staging.svc.example.org": {
+      "instance": "tracker-01-staging",
+      "name": "tracker-01-staging",
+      "resource": null,
+      "target": null,
+      "type": "CNAME"
+    },
+    "tracker-staging.svc.example.org": {
+      "instance": "tracker-01-staging",
+      "name": "tracker-staging",
+      "resource": null,
+      "target": "tracker-01-staging.svc.example.org",
+      "type": "CNAME"
+    },
+    "wiki-01-dev.svc.example.org": {
+      "instance": "wiki-01-dev",
+      "name": "wiki-01-dev",
+      "resource": null,
+      "target": null,
+      "type": "CNAME"
+    },
+    "wiki-01-prod.svc.example.org": {
+      "instance": "wiki-01-prod",
+      "name": "wiki-01-prod",
+      "resource": null,
+      "target": null,
+      "type": "CNAME"
+    },
+    "wiki-02-prod.svc.example.org": {
+      "instance": "wiki-02-prod",
+      "name": "wiki-02-prod",
+      "resource": null,
+      "target": null,
+      "type": "CNAME"
+    },
+    "wiki-dev.svc.example.org": {
+      "instance": "wiki-01-dev",
+      "name": "wiki-dev",
+      "resource": null,
+      "target": "wiki-01-dev.svc.example.org",
+      "type": "CNAME"
+    },
+    "wiki-next.svc.example.org": {
+      "instance": "wiki-02-prod",
+      "name": "wiki-next",
+      "resource": null,
+      "target": "wiki-02-prod.svc.example.org",
+      "type": "CNAME"
+    },
+    "wiki.svc.example.org": {
+      "instance": "wiki-01-prod",
+      "name": "wiki",
+      "resource": null,
+      "target": "wiki-01-prod.svc.example.org",
+      "type": "CNAME"
+    }
+  },
+  "sign_in": {
+    "tracker-staging": {
+      "app": "tracker",
+      "env": "staging",
+      "id_token_claims": [
+        "auth_time",
+        "login_hint"
+      ],
+      "local": false,
+      "redirect_uris": [
+        "https://tracker-01-staging.svc.example.org/auth/callback",
+        "https://tracker-01-staging.svc.example.org/",
+        "https://tracker-staging.svc.example.org/auth/callback",
+        "https://tracker-staging.svc.example.org/"
+      ],
+      "refresh_tokens": true,
+      "roles": {},
+      "urls": [
+        "https://tracker-01-staging.svc.example.org",
+        "https://tracker-staging.svc.example.org"
+      ]
+    },
+    "wiki-dev": {
+      "app": "wiki",
+      "env": "dev",
+      "id_token_claims": [],
+      "local": false,
+      "redirect_uris": [
+        "https://wiki-01-dev.svc.example.org/oauth/callback",
+        "https://wiki-dev.svc.example.org/oauth/callback"
+      ],
+      "refresh_tokens": false,
+      "roles": {
+        "wiki.editor": "Edits pages",
+        "wiki.reader": "Reads pages"
+      },
+      "urls": [
+        "https://wiki-01-dev.svc.example.org",
+        "https://wiki-dev.svc.example.org"
+      ]
+    },
+    "wiki-local": {
+      "app": "wiki",
+      "env": null,
+      "id_token_claims": [],
+      "local": true,
+      "redirect_uris": [
+        "http://localhost:8080/oauth/callback"
+      ],
+      "refresh_tokens": false,
+      "roles": {
+        "wiki.editor": "Edits pages",
+        "wiki.reader": "Reads pages"
+      },
+      "urls": [
+        "http://localhost:8080"
+      ]
+    },
+    "wiki-prod": {
+      "app": "wiki",
+      "env": "prod",
+      "id_token_claims": [],
+      "local": false,
+      "redirect_uris": [
+        "https://wiki-01-prod.svc.example.org/oauth/callback",
+        "https://wiki-02-prod.svc.example.org/oauth/callback",
+        "https://wiki.svc.example.org/oauth/callback",
+        "https://wiki-next.svc.example.org/oauth/callback"
+      ],
+      "refresh_tokens": false,
+      "roles": {
+        "wiki.editor": "Edits pages",
+        "wiki.reader": "Reads pages"
+      },
+      "urls": [
+        "https://wiki-01-prod.svc.example.org",
+        "https://wiki-02-prod.svc.example.org",
+        "https://wiki.svc.example.org",
+        "https://wiki-next.svc.example.org"
+      ]
+    }
+  },
+  "site": {
+    "acme": {
+      "challenge_zone": "acme.example.com",
+      "provider": "hetzner"
+    },
+    "allow_from": [
+      "100.64.0.0/10"
+    ],
+    "dns": {
+      "distribution_groups": [
+        "staff"
+      ],
+      "provider": "netbird-zone"
+    },
+    "domains": {
+      "services": "svc.example.org"
+    },
+    "environments": [
+      "prod",
+      "staging",
+      "dev"
+    ],
+    "identity": {
+      "provider": "entra",
+      "role_namespace": "https://example.org/apps"
+    }
+  }
+}
+[exit 0]
+

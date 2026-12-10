@@ -1,6 +1,4 @@
-# expect-output: zones
 # expect-error: unknown keys: public.example.org.records.www.tll
-# schema: invalid
 schema: 1
 public:
   example.org:

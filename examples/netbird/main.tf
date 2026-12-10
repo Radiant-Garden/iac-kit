@@ -26,13 +26,13 @@ provider "netbird" {
 }
 
 module "catalog" {
-  source  = "../../tofu/modules/catalog"
-  catalog = yamldecode(file("${path.module}/../catalog/catalog.yml"))
+  source = "../../tofu/modules/catalog"
+  file   = "${path.module}/../catalog/catalog.yml"
 }
 
 module "dns" {
   source  = "../../tofu/modules/dns"
-  records = yamldecode(file("${path.module}/internal.yml"))
+  file    = "${path.module}/internal.yml"
   catalog = module.catalog
 }
 

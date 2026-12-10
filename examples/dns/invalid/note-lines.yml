@@ -1,6 +1,4 @@
-# expect-output: records
 # expect-error: a note is one line of at most 255 characters: public.example.org.records.www
-# schema: invalid
 schema: 1
 public:
   example.org:

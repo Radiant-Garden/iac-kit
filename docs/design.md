@@ -28,19 +28,27 @@ ahead of use.
   no request. Nobody reaches a thing because of where they sit in the
   organisation. What cannot run a client itself (a printer) is stated as a
   routed resource, with roles of the same form.
-- **One derivation, in OpenTofu.** The `catalog` module validates and
-  normalises; other modules build NetBird groups and policies, DNS names, ACME
-  delegation and sign-in registrations from its outputs. Ansible reads the
-  same result with `tofu output -json catalog`. There is no second
-  implementation that could disagree with the first.
-- **The module decides what is valid.** The JSON Schema covers structure and
-  types, for editors; every rule is a precondition on a module output with a
-  message of its own, so a broken catalog fails the plan and names what is
-  wrong.
+- **One derivation, evaluated in the plan.** The kit's program (`kit`, in Go,
+  in this repository) checks the files and derives the model: everything that
+  follows from the files alone. The kit's `catalog` and `dns` modules start it
+  during a plan and hand its result to OpenTofu, which keeps what needs a
+  provider or a state; other modules build NetBird groups and policies, DNS
+  records and sign-in registrations from those outputs. Ansible reads the
+  same result, with `tofu output -json catalog` or `kit catalog json`. There
+  is no second implementation that could disagree with the first.
+- **The kit decides what is valid.** Every rule is a function in the program
+  with a message of its own, so a broken file fails the plan (and `kit …
+  check`) and names what is wrong, with file and line. The JSON Schema states
+  structure and types, for editors, and the program runs it as a net for what
+  no rule has a message for.
+- **What is decided stays in the program; a driver only fetches and
+  formats.** Following a chain of names, grouping, splitting a set: never in
+  HCL. A driver module looks up facts (which peers are enrolled), leaves out
+  what is not ready, and writes a value the way its vendor's API wants it.
 - **Every DNS record stands in code.** The catalog derives the names of what
   it describes; a second file (`dns/records.yml`) states every other record,
   public and internal. One module merges both into one list, the drivers write
-  from it, and `bin/dns audit` compares it with what the zones really hold, so
+  from it, and `kit dns audit` compares it with what the zones really hold, so
   a record made by hand does not stay unseen. A repository that manages its
   DNS elsewhere leaves all of this out.
 - **A sidecar per instance**: its own NetBird peer (named like the instance)
@@ -60,10 +68,11 @@ ahead of use.
   without decrypting them, and compared: every stored key has exactly one
   entry and the other way round. A list that nothing can check against
   reality is not kept.
-- **Commands for people and agents**: `bin/catalog`, `bin/dns` and
-  `bin/secrets` check and answer questions (what runs on this host, where
+- **Commands for people and agents**: `kit catalog`, `kit dns` and
+  `kit secrets` check and answer questions (what runs on this host, where
   does this name point, what expires next month) as text or JSON, without
-  providers, state or keys.
+  providers, state or keys. `bin/kit` builds the program from the kit's own
+  checkout on first use, so the tag that pins the modules pins the program.
 - **The command runner in a customer repository is Task**, not Make. The kit
   itself assumes no runner; each repository keeps its own short Taskfile.
 
@@ -101,10 +110,10 @@ ahead of use.
 | First | Later, when a second repository needs it |
 |---|---|
 | catalog schema and the `catalog` module, with roles, general groups and routed resources | container sidecar and the Caddy image |
-| register of credentials, `secrets` and `secrets-sops` modules | native sidecar and the Caddy binary |
+| register of credentials, `kit secrets` | native sidecar and the Caddy binary |
 | `netbird` module (a group per app and per role, a policy per thing, role and protocol, routed networks, setup key) and the NetBird zone | a generic playbook for an app |
 | Ansible roles `netbird` (from the signed apt repository) and `base` | sign-in registrations, a DNS zone for NetBird names, platform modules |
-| the list of DNS records (`dns` module, `bin/dns`), then the drivers that write it | a vault as a store for the register, next to SOPS |
+| the list of DNS records (`dns` module, `kit dns`), then the drivers that write it | a vault as a store for the register, next to SOPS |
 
 Caddy needs a DNS plugin for DNS-01 challenges. It is to be built once in the
 kit's CI and pinned by digest or checksum, so that hosts no longer build it.

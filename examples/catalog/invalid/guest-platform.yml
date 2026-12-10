@@ -1,6 +1,4 @@
-# expect-output: guests
 # expect-error: unsupported guest.platform: resolver-01-prod: proxmox-lcx (supported: proxmox-lxc)
-# schema: invalid
 schema: 1
 site:
   domains: { services: svc.example.org }

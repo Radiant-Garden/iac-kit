@@ -1,6 +1,4 @@
-# expect-output: addresses
 # expect-error: `to` must name a declared address: public.example.org.records.www: web
-# schema: valid
 schema: 1
 public:
   example.org:

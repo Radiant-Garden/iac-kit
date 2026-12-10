@@ -1,6 +1,4 @@
-# expect-output: policies
 # expect-error: ports and groups must not repeat an entry: wiki: user
-# schema: invalid
 schema: 1
 site:
   domains: { services: svc.example.org }

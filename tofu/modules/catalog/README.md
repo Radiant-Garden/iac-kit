@@ -1,13 +1,16 @@
 # catalog
 
-Validates and normalises a catalog (schema version 1). Outputs only: no
-resources, no providers. Every other module and the Ansible side read its
-outputs, so names, keys and URLs are derived in exactly one place.
+Checks a catalog (schema version 1) and hands its model to OpenTofu. No
+resources: one `external` data source starts the kit's program
+(`bin/kit tofu catalog`, from this module's own checkout of the kit), which
+checks every rule and derives the model. Every other module and the Ansible
+side read its outputs, so names, keys and URLs are derived in exactly one
+place.
 
 ```hcl
 module "catalog" {
-  source  = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/catalog?ref=v0.6.0"
-  catalog = yamldecode(file("${path.module}/catalog.yml"))
+  source = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/catalog?ref=vX.Y.Z"
+  file   = "${path.module}/catalog.yml"
 }
 
 # Ansible reads this with `tofu output -json catalog`.
@@ -31,6 +34,12 @@ output "catalog" {
 A full input and its output: [`examples/catalog/catalog.yml`](../../../examples/catalog/catalog.yml)
 and [`expected.json`](../../../examples/catalog/expected.json).
 
+Every machine that plans needs bash and Go (see the README's requirements);
+the first plan on a machine builds the program, later ones take a fraction of
+a second. The root's lock file gets `hashicorp/external`. The program reads
+the file and nothing else: no network, no environment variable. The model is
+stored in the state, as every data source's result is; it holds no secret.
+
 ## Outputs
 
 All maps are keyed by stable names, so `for_each` addresses never depend on
@@ -48,15 +57,25 @@ order.
 | `routed` | – | `networks`: name => `{ routers, resources }` (sorted resource names). `resources`: name => `{ name, network, description, address, range, group` (`res-<name>`)`, fqdn` (only with an `address`)`, access }` |
 | `guests` | instance | `{ app, platform, node, vm_id, ip, size }` for instances with `guest` |
 | `conventions` | – | the repository's own conventions (`null` when absent), see below |
+| `model` | – | `{ json, form }`: the whole model as the program gave it, and the number of its form. The `dns` module hands it on (`catalog = module.catalog`), so the catalog is evaluated once |
 | `sign_in` | `<app>-<env>`, `<app>-local` | `{ app, env, local, urls, redirect_uris, roles, refresh_tokens, id_token_claims }`. One registration per app with `sign_in` and environment it has instances in: `urls` are `https://<name>.<domain>` for that environment's instances, then the aliases pointing at them; `redirect_uris` = each URL × each redirect path. `<app>-local` (with `env = null`) when `sign_in.local` is set |
 
 ## Rules
 
-Each rule is a precondition on the output named, with its own message that
-names what violates it. A module without resources can't fail a plan from a
-`check` block (that only warns), so the rules sit on outputs.
+Each rule is a function in the program
+([`internal/catalog`](../../../internal/catalog/)) with its own message that
+names what violates it. A broken catalog fails the plan under "External
+Program Execution Failed", every broken rule on a line of its own with file
+and line; `kit catalog check` prints the same. The JSON Schema runs as a net
+behind the rules: it reports what no rule has a message for (an unknown or a
+missing key, a wrong type), and nothing where a rule already spoke. Rules of
+reading hold for every file the kit reads: a key is stated once; a bare value
+that YAML readers disagree on (`yes`, `no`, `on`, `off`, `010`, `1_000`, `1e3`
+and the like) is written in quotes, so that Ansible reads the file as the kit
+does; the file is one YAML document (nothing after a second `---`); no merge
+keys (`<<`), no key that is a list or a map, no tags but the core ones.
 
-| Output | Rule |
+| Topic | Rule |
 |---|---|
 | `site` | `schema` is 1; no unknown keys; no missing required keys; no null list entries; `site.environments` not empty, each lowercase letters and digits; supported `dns`, `acme` and `identity` providers; `role_namespace` an `https://` URL without a trailing slash |
 | `apps` | app names are DNS labels |
@@ -76,7 +95,7 @@ unique without a rule of their own.
 
 Every rule has an invalid catalog in
 [`examples/catalog/invalid/`](../../../examples/catalog/invalid/) that must
-fail the plan with that rule's message.
+give exactly that rule's message (`go test ./internal/catalog`).
 
 The module is the authoritative validator. The JSON Schema
 ([`schema/catalog.v1.schema.json`](../../../schema/catalog.v1.schema.json))
@@ -151,8 +170,8 @@ missing list never opens anything.
 ## Conventions
 
 Rules a repository sets for itself, on top of the kit's, written in
-`catalog.yml` and checked like every other rule (plan, `tofu test`,
-`bin/catalog check`). They are plain YAML, so people and AI agents can read
+`catalog.yml` and checked like every other rule (plan, `kit catalog
+check`). They are plain YAML, so people and AI agents can read
 and write them without knowing OpenTofu.
 
 ```yaml
@@ -172,8 +191,11 @@ More kinds of conventions are added to the kit when a repository needs them.
 
 ## How it is built
 
-Lists first: instances, aliases, roles, resources, names, policies and registrations are
-collected as lists, collisions are found on the lists, and maps are built with
-grouping (`=> x...`). A duplicate never lets one entry silently win, as a
-`merge()` would, and never stops evaluation before the precondition can
-report it.
+The program reads the file with every value as written and the line it
+stands on, checks every rule (one finding per rule, naming every place that
+breaks it), and derives the model from lists: instances, aliases, roles,
+resources, names, policies and registrations are collected as lists,
+collisions are found on the lists, and a duplicate never lets one entry
+silently win. The model is printed as JSON; this module decodes it. A rule
+that needs a pattern or a list of allowed values reads it from the schema, so
+each constant stands once.

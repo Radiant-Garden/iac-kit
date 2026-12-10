@@ -1,0 +1,11 @@
+# expect-error: write them in quotes: apps.wiki.description (1e3)
+schema: 1
+site:
+  domains: { services: svc.example.org }
+  environments: [prod]
+apps:
+  wiki:
+    access: { user: { ports: [tcp/443] } }
+    instances:
+      wiki-01-prod: { host: apps-01 }
+    description: 1e3

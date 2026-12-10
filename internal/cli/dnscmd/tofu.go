@@ -1,0 +1,42 @@
+package dnscmd
+
+import (
+	"encoding/json"
+	"os"
+	"strconv"
+
+	"github.com/Radiant-Garden/iac-kit/internal/catalog"
+	"github.com/Radiant-Garden/iac-kit/internal/cli"
+	"github.com/Radiant-Garden/iac-kit/internal/records"
+)
+
+// Tofu answers the external data source of the dns module. The query names
+// the records file and hands on the catalog's model (`catalog`, with its
+// `form`), so the catalog is evaluated once. The result is the list as JSON,
+// before the root's addresses are bound: the module binds them, since they
+// can be unknown until apply. It reads the one file and nothing else.
+func Tofu(query map[string]string) (map[string]string, error) {
+	file := query["file"]
+	if file == "" || query["catalog"] == "" {
+		return nil, cli.Fail(2, "kit tofu dns: the query needs file and catalog")
+	}
+	if form := query["form"]; form != strconv.Itoa(catalog.Form) {
+		return nil, cli.Fail(2, "kit tofu dns: the catalog's model has form %q; this kit reads form %d (the catalog and dns modules come from different versions of the kit)", form, catalog.Form)
+	}
+	var cat catalog.Model
+	if err := json.Unmarshal([]byte(query["catalog"]), &cat); err != nil {
+		return nil, cli.Fail(2, "kit tofu dns: the catalog's model is not JSON: %v", err)
+	}
+	if st, err := os.Stat(file); err != nil || st.IsDir() {
+		return nil, cli.Fail(1, "DNS: %s not found.", file)
+	}
+	res := records.Load(file, &cat, nil)
+	if !res.OK() {
+		return nil, cli.TofuFindings(res.Findings.Findings)
+	}
+	model, err := cli.Marshal(cli.Plain(res.Model))
+	if err != nil {
+		return nil, err
+	}
+	return map[string]string{"model": string(model)}, nil
+}

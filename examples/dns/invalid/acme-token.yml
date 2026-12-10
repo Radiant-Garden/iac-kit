@@ -1,6 +1,4 @@
-# expect-output: records
 # expect-error: an ACME client writes and removes these TXT records itself; they are not stated: public.example.org.records._acme-challenge.www.txt
-# schema: valid
 schema: 1
 public:
   example.org:

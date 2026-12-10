@@ -1,0 +1,37 @@
+check
+--json check
+apps
+--json apps
+app wiki
+--json app wiki
+app tracker
+app nope
+app
+routed
+--json routed
+groups
+instance wiki-01-prod
+instance resolver-02-prod
+--json instance resolver-02-prod
+instance tracker-01-staging
+host apps-01
+host pve-01
+--json host apps-02
+name wiki
+name wiki-01-prod
+name printer
+--json name printer
+--json name wiki-next
+name nope
+access contractors
+access wiki-admin
+access machines-admin
+--json access staff
+sign-in
+sign-in wiki
+--json sign-in tracker
+hosts
+--json hosts
+conventions
+--json conventions
+json

@@ -6,6 +6,87 @@ All notable changes to this project are documented here. The format follows
 module outputs may change in any minor release; such changes are listed under
 **Breaking**.
 
+## [0.7.0] - 2026-12-10
+
+The kit's checks and derivations move out of HCL and bash into one program
+in Go, `kit`. OpenTofu starts it from the kit's own modules during a plan;
+the file formats (schema version 1) and the modules' outputs stay as they
+are.
+
+### Breaking
+
+- **Go ≥ 1.27 and bash are needed on every machine that plans or checks.**
+  `bin/kit` builds the program from the kit's checkout on first use (the
+  first time on a machine takes a while; later a check takes a fraction of
+  a second). The tag that pins the modules pins the program; there is no
+  second pin and nothing to download in built form.
+- `tofu/modules/catalog` takes the file's path instead of the decoded file:
+  `catalog = yamldecode(file("${path.module}/catalog.yml"))` becomes
+  `file = "${path.module}/catalog.yml"`. The same for `tofu/modules/dns`:
+  `records = yamldecode(file(...))` becomes `file = "..."`; `catalog` and
+  `addresses` stay. The root's lock file gets `hashicorp/external`.
+- After switching, `tofu plan` shows "No changes" and `tofu output -json` is
+  the same, but some values that were lists are tuples now, so
+  `-detailed-exitcode` returns 2 until one `tofu apply` that changes no
+  resource. A guard that refuses to run Ansible while a plan is pending
+  refuses until then.
+- `tofu/modules/secrets` and `tofu/modules/secrets-sops` are gone: nothing in
+  a root read them, and `kit secrets` does their work. The register's format
+  and rules are in `docs/secrets.md`.
+- New rules for every file the kit reads: a key is stated once; a bare
+  value that YAML readers disagree on (`yes`, `no`, `on`, `off`, `010`,
+  `1_000`, `1e3`, `-.5` and the like) is written in quotes, so that Ansible
+  and the kit read the file alike (unquoted dates stay allowed); a file holds
+  one YAML document, and anything after a second `---` fails instead of
+  being ignored; merge keys (`<<`), keys that are lists or maps, and tags
+  other than `!!str`, `!!int`, `!!float`, `!!bool` and `!!null` are refused.
+- A SOPS file with a key stated twice, a second document or a merge key is
+  reported as unreadable (only one of the values would be checked for plain
+  text), and so is a `.sops.yaml` with a key twice; an `--also` file with a
+  key twice is refused.
+- A TXT value in `dns/records.yml` is printable ASCII, so that the split
+  into strings of 255 characters is also one of 255 bytes.
+- The JSON Schema now runs as a net behind the rules: what no rule has a
+  message for (a key too long for the schema, a value below its minimum, a
+  quoted number where a number belongs, such as `ttl: "300"` or
+  `protect: "true"`) fails the check, where OpenTofu converted it before. An
+  IPv4 address with a leading zero (`01.2.3.4`) is rejected.
+
+### Added
+
+- `bin/kit` and `kit catalog`, `kit dns`, `kit secrets`: every command of
+  `bin/catalog`, `bin/dns`, `bin/dns-listing-hetzner` (now `kit dns listing
+  hetzner`) and `bin/secrets`, with the same answers. Every message names
+  file and line. Where there is no root (a scheduled audit in CI), `go install
+  github.com/Radiant-Garden/iac-kit/cmd/kit@<tag>` builds it from the tag;
+  `examples/ci/dns-audit.yml` does that.
+- `module.catalog.model`: the whole model as JSON with the number of its
+  form, which the `dns` module hands on, so the catalog is evaluated once.
+- `docs/secrets.md`: the register, its rules and how SOPS files are read.
+
+### Changed
+
+- A broken file fails the plan under "External Program Execution Failed",
+  every broken rule on a line of its own with file and line.
+- The commands need neither tofu nor jq, column, dig or curl; `kit secrets`
+  needs git, and `json` with a filter needs jq. `--json` answers have their
+  keys sorted.
+- `bin/catalog`, `bin/dns`, `bin/dns-listing-hetzner` and `bin/secrets` call
+  `bin/kit` and are kept for one release.
+
+### What a repository has to do
+
+1. Install Go ≥ 1.27 where it plans (and in CI that plans or checks).
+2. Change `catalog = yamldecode(...)` and `records = yamldecode(...)` to
+   `file = "..."`, then `tofu init` (not `-upgrade`: it would also move
+   every other provider to its newest version).
+3. Plan: "No changes". Apply once (0 resources change), so that
+   `-detailed-exitcode` is 0 again.
+4. Quote any bare value the new rule names, and fix what the other new
+   rules name.
+5. In a Taskfile, `bin/catalog` and the others keep working; move to
+   `"{{.KIT}}/bin/kit" catalog …` in a commit of its own.
+
 ## [0.6.0] - 2026-12-09
 
 ### Added

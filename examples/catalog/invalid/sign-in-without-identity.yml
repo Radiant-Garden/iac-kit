@@ -1,6 +1,4 @@
-# expect-output: sign_in
 # expect-error: sign_in needs site.identity: wiki
-# schema: valid
 schema: 1
 site:
   domains: { services: svc.example.org }

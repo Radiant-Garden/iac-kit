@@ -1,6 +1,4 @@
-# expect-output: routed
 # expect-error: an address or range must not be stated twice: 192.0.2.50 (printer, scanner)
-# schema: valid
 schema: 1
 site:
   domains: { services: svc.example.org }

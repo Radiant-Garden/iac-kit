@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "iac-kit catalog, schema version 1",
-  "description": "Structure and types of catalog.yml. Cross-field rules (instance names per app and environment, alias targets, uniqueness, label length) are enforced by the OpenTofu module tofu/modules/catalog, which is the authoritative gate.",
+  "description": "Structure and types of catalog.yml. Cross-field rules (instance names per app and environment, alias targets, uniqueness, label length) are rules of the kit's program (internal/catalog), which is the authoritative gate; it runs this schema as a net behind them.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -66,7 +66,7 @@
       "maxLength": 16
     },
     "instance_name": {
-      "description": "<app>-<nn>-<env>; the app prefix and the environment are checked by the module.",
+      "description": "<app>-<nn>-<env>; the app prefix and the environment are checked by the kit.",
       "type": "string",
       "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*-[0-9]{2}-[a-z][a-z0-9]*$",
       "maxLength": 63
@@ -412,7 +412,7 @@
       }
     },
     "conventions": {
-      "description": "The repository's own rules on top of the kit's; checked by the catalog module like every other rule.",
+      "description": "The repository's own rules on top of the kit's; checked by the kit like every other rule.",
       "type": "object",
       "additionalProperties": false,
       "properties": {

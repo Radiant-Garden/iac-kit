@@ -1,6 +1,4 @@
-# expect-output: routed
 # expect-error: routed, its networks and their resources must be maps: routed
-# schema: invalid
 schema: 1
 site:
   domains: { services: svc.example.org }

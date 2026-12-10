@@ -1,0 +1,7 @@
+# expect-error: the file nests too deep
+schema: 1
+site:
+  domains: { services: svc.example.org }
+  environments: [prod]
+apps: {}
+x: [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]

@@ -12,13 +12,13 @@ terraform {
 }
 
 module "catalog" {
-  source  = "../../../catalog"
-  catalog = yamldecode(file("${path.module}/../../../../../examples/catalog/catalog.yml"))
+  source = "../../../catalog"
+  file   = "${path.module}/../../../../../examples/catalog/catalog.yml"
 }
 
 module "dns" {
   source    = "../../../dns"
-  records   = yamldecode(file("${path.module}/../../../../../examples/dns/records.yml"))
+  file      = "${path.module}/../../../../../examples/dns/records.yml"
   catalog   = module.catalog
   addresses = jsondecode(file("${path.module}/../../../../../examples/dns/addresses.json"))
 }

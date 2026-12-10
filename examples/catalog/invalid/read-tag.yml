@@ -1,0 +1,10 @@
+# expect-error: only the tags !!str, !!int, !!float, !!bool and !!null are supported: apps.wiki.instances.wiki-01-prod.host (!vault)
+schema: 1
+site:
+  domains: { services: svc.example.org }
+  environments: [prod]
+apps:
+  wiki:
+    access: { user: { ports: [tcp/443] } }
+    instances:
+      wiki-01-prod: { host: !vault apps-01 }

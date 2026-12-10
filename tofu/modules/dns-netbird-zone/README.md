@@ -71,5 +71,5 @@ through the routing peer.
   along. So `tofu destroy` stops before it destroys anything. To remove a
   zone on purpose: `tofu state rm` the zone, destroy the rest, then delete
   the zone in NetBird.
-- `bin/dns audit` does not compare internal zones; there is no listing of a
+- `kit dns audit` does not compare internal zones; there is no listing of a
   NetBird zone yet.

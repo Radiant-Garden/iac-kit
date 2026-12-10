@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "iac-kit DNS records, schema version 1",
-  "description": "Structure and types of dns/records.yml: every DNS record the catalog does not derive, public and internal. Cross-field rules (declared and used addresses, one writer per name and type, names that belong to the catalog, CNAME targets) are enforced by the OpenTofu module tofu/modules/dns, which is the authoritative gate.",
+  "description": "Structure and types of dns/records.yml: every DNS record the catalog does not derive, public and internal. Cross-field rules (declared and used addresses, one writer per name and type, names that belong to the catalog, CNAME targets) are rules of the kit's program (internal/records), which is the authoritative gate; it runs this schema as a net behind them.",
   "type": "object",
   "additionalProperties": false,
   "required": [

@@ -44,13 +44,13 @@ provider "hcloud" {
 }
 
 module "catalog" {
-  source  = "../../tofu/modules/catalog"
-  catalog = yamldecode(file("${path.module}/../catalog/catalog.yml"))
+  source = "../../tofu/modules/catalog"
+  file   = "${path.module}/../catalog/catalog.yml"
 }
 
 module "dns" {
   source  = "../../tofu/modules/dns"
-  records = yamldecode(file("${path.module}/../dns/records.yml"))
+  file    = "${path.module}/../dns/records.yml"
   catalog = module.catalog
 
   # What the records file marks `tofu`.

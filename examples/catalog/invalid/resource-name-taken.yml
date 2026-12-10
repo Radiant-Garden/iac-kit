@@ -1,6 +1,4 @@
-# expect-output: routed
 # expect-error: a routed resource must not have the name of an app, an instance or an alias: wiki
-# schema: valid
 schema: 1
 site:
   domains: { services: svc.example.org }

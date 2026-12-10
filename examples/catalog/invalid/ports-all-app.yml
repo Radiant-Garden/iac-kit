@@ -1,6 +1,4 @@
-# expect-output: policies
 # expect-error: ports: [all] is for routed resources; a role of an app lists its ports: wiki: admin
-# schema: invalid
 schema: 1
 site:
   domains: { services: svc.example.org }

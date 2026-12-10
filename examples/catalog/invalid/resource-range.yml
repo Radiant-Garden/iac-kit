@@ -1,6 +1,4 @@
-# expect-output: routed
 # expect-error: range must be an IPv4 network in CIDR form, written as its network address: machines: 192.0.2.130/25
-# schema: valid
 schema: 1
 site:
   domains: { services: svc.example.org }

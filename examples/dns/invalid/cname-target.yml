@@ -1,6 +1,4 @@
-# expect-output: records
 # expect-error: a CNAME without a dot points at a name of the same zone, which must exist: internal.svc.example.org.records.files: nas
-# schema: valid
 schema: 1
 public:
   svc.example.org: {}

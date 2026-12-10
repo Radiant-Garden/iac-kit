@@ -1,6 +1,4 @@
-# expect-output: service_names
 # expect-error: must be at most 63 characters: the-documentation-portal-for-everyone.internal-services.example.org
-# schema: valid
 schema: 1
 site:
   domains: { services: internal-services.example.org }

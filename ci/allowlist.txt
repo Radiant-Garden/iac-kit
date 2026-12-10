@@ -17,3 +17,6 @@ json-schema.org
 apache.org
 keepachangelog.com
 semver.org
+
+# Go: the toolchain's module path of a dependency (golang.org/x/text)
+golang.org

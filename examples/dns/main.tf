@@ -26,13 +26,13 @@ variable "addresses" {
 }
 
 module "catalog" {
-  source  = "../../tofu/modules/catalog"
-  catalog = yamldecode(file("${path.module}/${var.catalog_file}"))
+  source = "../../tofu/modules/catalog"
+  file   = "${path.module}/${var.catalog_file}"
 }
 
 module "dns" {
   source    = "../../tofu/modules/dns"
-  records   = yamldecode(file("${path.module}/${var.records_file}"))
+  file      = "${path.module}/${var.records_file}"
   catalog   = module.catalog
   addresses = var.addresses
 }
