@@ -1,6 +1,28 @@
 // Package catalog is the core of the kit: it checks catalog.yml and derives the
-// model from it (things, roles, groups, instances, names).
+// model from it (things, roles, groups, instances, names). The features
+// (internal/feature/: dns, acme, identity, platform) check and derive their
+// own parts; the core reads the file, calls them and puts the model together.
 package catalog
+
+import (
+	"github.com/Radiant-Garden/iac-kit/internal/feature/acme"
+	"github.com/Radiant-Garden/iac-kit/internal/feature/dns"
+	"github.com/Radiant-Garden/iac-kit/internal/feature/identity"
+	"github.com/Radiant-Garden/iac-kit/internal/feature/platform"
+)
+
+// The parts of the model a feature owns, under the names the model has.
+type (
+	DNS         = dns.Site
+	Acme        = acme.Site
+	AcmeName    = acme.Name
+	Identity    = identity.Site
+	AppSignIn   = identity.App
+	SignIn      = identity.Registration
+	GuestFields = platform.Fields
+	Guest       = platform.Guest
+	Size        = platform.Size
+)
 
 // Form is the number of the model's form. A program that reads a model it
 // was handed (the dns module hands on the catalog's) refuses another form.
@@ -35,21 +57,6 @@ type Domains struct {
 	Services *string `json:"services"`
 }
 
-type DNS struct {
-	Provider           *string  `json:"provider"`
-	DistributionGroups []string `json:"distribution_groups"`
-}
-
-type Acme struct {
-	Provider      *string `json:"provider"`
-	ChallengeZone *string `json:"challenge_zone"`
-}
-
-type Identity struct {
-	Provider      *string `json:"provider"`
-	RoleNamespace *string `json:"role_namespace"`
-}
-
 type App struct {
 	Description string            `json:"description"`
 	Access      map[string]Role   `json:"access"`
@@ -69,20 +76,6 @@ type Role struct {
 	Group  string   `json:"group"`
 }
 
-type Size struct {
-	Cores  *float64 `json:"cores"`
-	Memory *float64 `json:"memory"`
-	Disk   *float64 `json:"disk"`
-}
-
-type AppSignIn struct {
-	RedirectPaths []string           `json:"redirect_paths"`
-	Roles         map[string]*string `json:"roles"`
-	Local         *string            `json:"local"`
-	RefreshTokens bool               `json:"refresh_tokens"`
-	IDTokenClaims []string           `json:"id_token_claims"`
-}
-
 type Instance struct {
 	Name           string       `json:"name"`
 	App            string       `json:"app"`
@@ -97,25 +90,12 @@ type Instance struct {
 	Hostnames      []string     `json:"hostnames"`
 }
 
-type GuestFields struct {
-	Platform *string  `json:"platform"`
-	Node     *string  `json:"node"`
-	VMID     *float64 `json:"vm_id"`
-	IP       *string  `json:"ip"`
-}
-
 type ServiceName struct {
 	Type     string  `json:"type"`
 	Name     string  `json:"name"`
 	Instance *string `json:"instance"`
 	Resource *string `json:"resource"`
 	Target   *string `json:"target"`
-}
-
-type AcmeName struct {
-	Name   string `json:"name"`
-	Label  string `json:"label"`
-	Target string `json:"target"`
 }
 
 type Policy struct {
@@ -159,26 +139,6 @@ type Resource struct {
 	Group       string          `json:"group"`
 	FQDN        *string         `json:"fqdn"`
 	Access      map[string]Role `json:"access"`
-}
-
-type Guest struct {
-	App      string   `json:"app"`
-	Platform *string  `json:"platform"`
-	Node     *string  `json:"node"`
-	VMID     *float64 `json:"vm_id"`
-	IP       *string  `json:"ip"`
-	Size     *Size    `json:"size"`
-}
-
-type SignIn struct {
-	App           string             `json:"app"`
-	Env           *string            `json:"env"`
-	Local         bool               `json:"local"`
-	URLs          []string           `json:"urls"`
-	RedirectURIs  []string           `json:"redirect_uris"`
-	Roles         map[string]*string `json:"roles"`
-	RefreshTokens bool               `json:"refresh_tokens"`
-	IDTokenClaims []string           `json:"id_token_claims"`
 }
 
 type Conventions struct {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Radiant-Garden/iac-kit/internal/kittest"
@@ -53,4 +54,21 @@ func canonical(t *testing.T, data []byte) []byte {
 		t.Fatal(err)
 	}
 	return out
+}
+
+// Every rule of the core and of the features has its place in the report,
+// once; a rule left out would be reported last, out of the order.
+func TestReportOrder(t *testing.T) {
+	seen := map[string]int{}
+	for _, r := range reportOrder {
+		seen[r.ID]++
+	}
+	for _, r := range rule.All() {
+		if strings.HasPrefix(r.ID, "catalog.") && seen[r.ID] != 1 {
+			t.Errorf("%s is in reportOrder %d times", r.ID, seen[r.ID])
+		}
+	}
+	if len(seen) != len(reportOrder) {
+		t.Errorf("reportOrder names a rule twice")
+	}
 }

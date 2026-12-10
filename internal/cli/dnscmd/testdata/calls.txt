@@ -23,6 +23,8 @@ audit dns/listings/public.json
 --addresses dns/addresses.json audit dns/listings/public.json
 --json audit dns/listings/public.json
 audit
+audit dns/listings/drift.json
+--json audit dns/listings/drift.json
 lint
 -f dns/lint/records.yml lint
 -f dns/lint/records.yml --json lint
@@ -31,6 +33,7 @@ takeover --state dns/takeover/state.json dns/listings/public.json
 takeover --state dns/takeover/state.json --call example.org
 takeover dns/listings/public.json
 --json takeover --state dns/takeover/state.json
+takeover --state dns/takeover/state.json dns/listings/drift.json
 init dns/listings/public.json
 init
 -f dns/nope.yml init dns/listings/public.json

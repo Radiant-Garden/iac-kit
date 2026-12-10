@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Radiant-Garden/iac-kit/internal/cli"
+	"github.com/Radiant-Garden/iac-kit/internal/compare"
 	"github.com/Radiant-Garden/iac-kit/internal/records"
 )
 
@@ -18,31 +19,6 @@ type auditRow struct {
 	Type  string `json:"type"`
 	State string `json:"state"`
 	Note  string `json:"note"`
-}
-
-var hostDot = regexp.MustCompile(`([^ .])\.$`)
-
-// norm makes a value comparable: the host of a CNAME or MX is a full name
-// without the final dot in the list and with it in a zone; an IPv6 address
-// may differ in case. Every other value has to match as written: under
-// `other` the file holds what the zone holds.
-func norm(t, v string) string {
-	switch t {
-	case "CNAME", "MX":
-		return hostDot.ReplaceAllString(strings.ToLower(v), "$1")
-	case "AAAA":
-		return strings.ToLower(v)
-	}
-	return v
-}
-
-func nvals(t string, vs []string) []string {
-	out := make([]string, len(vs))
-	for i, v := range vs {
-		out[i] = norm(t, v)
-	}
-	slices.Sort(out)
-	return out
 }
 
 func (r *run) audit() error {
@@ -135,19 +111,23 @@ func auditCompare(m *records.Model, l *value) []auditRow {
 			listedZones = append(listedZones, h+"/"+z)
 		}
 	}
+	// Zones first, by name: those of the listing in its order, then those of
+	// the code, sorted.
+	zones := compare.ByKey(compare.Keys(inCode, listedZones))
 	out := []auditRow{}
 	for _, z := range listedZones {
-		if !slices.Contains(inCode, z) {
+		if zones[z].State == compare.OnlyObserved {
 			out = append(out, auditRow{Zone: z, State: "zone not in code"})
 		}
 	}
 	for _, z := range inCode {
-		if !slices.Contains(listedZones, z) {
+		if zones[z].State == compare.OnlyDeclared {
 			out = append(out, auditRow{Zone: z, State: "no listing", Note: "not compared"})
 		}
 	}
+	// Then, in each zone both sides know, its record sets by name and type.
 	for _, z := range listedZones {
-		if !slices.Contains(inCode, z) {
+		if zones[z].State != compare.Same {
 			continue
 		}
 		h, zone, _ := strings.Cut(z, "/")
@@ -165,45 +145,35 @@ func auditCompare(m *records.Model, l *value) []auditRow {
 			}
 			real[s.name+"/"+s.typ] = s
 		}
-		var keys []string
-		for k := range code {
-			keys = append(keys, k)
-		}
-		for k := range real {
-			keys = append(keys, k)
-		}
-		for _, k := range uniqueSorted(keys) {
-			c, inC := code[k]
-			rl, inR := real[k]
+		for _, e := range compare.Sets(code, real, recordSets) {
+			c, rl := e.Declared, e.Observed
 			row := auditRow{Zone: z}
-			if inC {
-				row.Name, row.Type = c.Name, c.Type
-			} else {
+			if e.State == compare.OnlyObserved {
 				row.Name, row.Type = rl.name, rl.typ
+			} else {
+				row.Name, row.Type = c.Name, c.Type
 			}
 			fqdn := rl.name + "." + zone
 			if rl.name == "@" {
 				fqdn = zone
 			}
-			switch {
-			case !inR:
+			switch e.State {
+			case compare.OnlyDeclared:
 				row.State, row.Note = "not in the zone", "stated in "+c.Source
-			case !inC && rl.typ == "TXT" && slices.Contains(targets, fqdn):
-				row.State, row.Note = "acme token", "at a challenge target of the catalog; an ACME client writes and removes it"
-			case !inC && rl.typ == "TXT" && acmeName.MatchString(rl.name):
-				row.State, row.Note = "acme token", "no challenge name of the catalog points here: left behind, or of a client the catalog does not know"
-			case !inC:
-				row.State, row.Note = "not in code", strings.Join(rl.values, " | ")
-			case c.Values == nil:
-				what := c.Detail
-				if c.To != nil {
-					what = "address " + *c.To + " from Tofu"
+			case compare.OnlyObserved:
+				// A TXT record only in the zone may be an ACME client's token.
+				switch {
+				case rl.typ == "TXT" && slices.Contains(targets, fqdn):
+					row.State, row.Note = "acme token", "at a challenge target of the catalog; an ACME client writes and removes it"
+				case rl.typ == "TXT" && acmeName.MatchString(rl.name):
+					row.State, row.Note = "acme token", "no challenge name of the catalog points here: left behind, or of a client the catalog does not know"
+				default:
+					row.State, row.Note = "not in code", strings.Join(rl.values, " | ")
 				}
-				row.State, row.Note = "ok", "value not compared: "+what
-			case !slices.Equal(nvals(c.Type, *c.Values), nvals(c.Type, rl.values)):
-				row.State, row.Note = "differs", fmt.Sprintf("code: %s  zone: %s", strings.Join(*c.Values, " | "), strings.Join(rl.values, " | "))
-			case !sameTTL(c.TTL, rl.ttl):
-				row.State, row.Note = "differs", fmt.Sprintf("ttl in code: %s  in the zone: %s", ttlText(c.TTL), listedTTL(rl.ttl))
+			case compare.NotCompared:
+				row.State, row.Note = "ok", "value not compared: "+e.Why
+			case compare.Different:
+				row.State, row.Note = "differs", e.Why
 			default:
 				row.State = "ok"
 			}
@@ -211,6 +181,26 @@ func auditCompare(m *records.Model, l *value) []auditRow {
 		}
 	}
 	return out
+}
+
+// recordSets compares a record set of the list with the one of the same name
+// and type in a zone: its values, then its ttl. A value the list does not
+// know (an instance's peer, an address OpenTofu supplies) is compared by name
+// and type only.
+func recordSets(c records.Record, rl listed) (compare.State, string) {
+	switch {
+	case c.Values == nil:
+		what := c.Detail
+		if c.To != nil {
+			what = "address " + *c.To + " from Tofu"
+		}
+		return compare.NotCompared, what
+	case !compare.SameRecordValues(c.Type, *c.Values, rl.values):
+		return compare.Different, fmt.Sprintf("code: %s  zone: %s", strings.Join(*c.Values, " | "), strings.Join(rl.values, " | "))
+	case !sameTTL(c.TTL, rl.ttl):
+		return compare.Different, fmt.Sprintf("ttl in code: %s  in the zone: %s", ttlText(c.TTL), listedTTL(rl.ttl))
+	}
+	return compare.Same, ""
 }
 
 var acmeName = regexp.MustCompile(`^_acme-challenge(\.|$)`)

@@ -23,8 +23,11 @@ module "dns_internal" {
 - **An alias points at its instance, a routed device at its address**, and
   the internal records of the file are written as they stand.
 - **Nothing is published before its peer is there.** An instance whose peer
-  has not enrolled is left out, and so is what points at it: its aliases, and
-  a CNAME of the file at one of them. `pending` lists them; they appear with
+  has not enrolled is left out, and so is every name that ends at it: its
+  aliases, a CNAME of the file at one of them, at any depth and from any
+  internal zone of the list. Which instance a name ends at is in the list
+  (`ends_at`, followed by the kit's program); this module only asks whether
+  that instance's peer has enrolled. `pending` lists them; they appear with
   the first apply after the peer enrols.
 
 | Input | |

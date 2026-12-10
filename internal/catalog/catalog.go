@@ -8,8 +8,13 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Radiant-Garden/iac-kit/internal/feature/acme"
+	"github.com/Radiant-Garden/iac-kit/internal/feature/dns"
+	"github.com/Radiant-Garden/iac-kit/internal/feature/identity"
+	"github.com/Radiant-Garden/iac-kit/internal/feature/platform"
 	"github.com/Radiant-Garden/iac-kit/internal/rule"
 	"github.com/Radiant-Garden/iac-kit/internal/source"
+	"github.com/Radiant-Garden/iac-kit/internal/tree"
 )
 
 // SchemaFile is the catalog's schema, carried in the program.
@@ -17,7 +22,7 @@ const SchemaFile = "catalog.v1.schema.json"
 
 // nullS stands for a null where a value is required, so that the rule that
 // owns it can name it.
-const nullS = "<null>"
+const nullS = tree.Null
 
 // Result of checking a catalog: the model (also when rules are broken, as far
 // as it can be derived) and the findings.
@@ -53,7 +58,9 @@ func check(file string, root *source.Node, problems []source.Problem) *Result {
 		panic(err) // the schema is part of the program; a test compiles it
 	}
 	c := &checker{root: root, set: set, sch: sch}
+	start := len(set.Findings)
 	m := c.derive()
+	set.SortFrom(start, reportOrder)
 	set.FromSchema(sch.Check(root))
 	return &Result{Model: m, Findings: set}
 }
@@ -70,106 +77,21 @@ func p(segs ...string) source.Path { return source.Path(segs) }
 func at(text string, path source.Path) rule.Item { return rule.At(text, path) }
 
 // pattern reads a regular expression from the schema.
-func (c *checker) pattern(pointer string) *regexp.Regexp {
-	s, ok := c.sch.Def(pointer).(string)
-	if !ok {
-		panic("no pattern in the schema at " + pointer)
-	}
-	return regexp.MustCompile(s)
-}
+func (c *checker) pattern(pointer string) *regexp.Regexp { return tree.Pattern(c.sch, pointer) }
 
 // enum reads a list of allowed values from the schema.
-func (c *checker) enum(pointer string) []string {
-	l, ok := c.sch.Def(pointer).([]any)
-	if !ok {
-		panic("no enum in the schema at " + pointer)
-	}
-	out := make([]string, 0, len(l))
-	for _, v := range l {
-		out = append(out, fmt.Sprint(v))
-	}
-	return out
-}
+func (c *checker) enum(pointer string) []string { return tree.Enum(c.sch, pointer) }
 
-// item of a list of strings: its text ("<null>" for a null or a value that is
-// no text) and its path.
-type item struct {
-	text string
-	null bool
-	path source.Path
-}
+// Shorter names for what the core uses most.
+type item = tree.Item
 
-// strList reads a list of strings. A value that is no list gives nothing.
-func strList(n *source.Node) []item {
-	out := []item{}
-	for _, it := range n.List() {
-		s := it.Str()
-		if s == nil {
-			out = append(out, item{text: nullS, null: it.IsNull(), path: it.Path})
-		} else {
-			out = append(out, item{text: *s, path: it.Path})
-		}
-	}
-	return out
-}
-
-func texts(items []item) []string {
-	out := make([]string, len(items))
-	for i, it := range items {
-		out[i] = it.text
-	}
-	return out
-}
-
-func strp(s string) *string { return &s }
-
-func orNull(s *string) string {
-	if s == nil {
-		return nullS
-	}
-	return *s
-}
-
-// grouped collects values by key in the order they come, as OpenTofu's
-// grouping `{ for x in xs : x.key => x... }` did; keys come out sorted.
-type grouped[T any] struct {
-	keys []string
-	by   map[string][]T
-}
-
-func (g *grouped[T]) add(k string, v T) {
-	if g.by == nil {
-		g.by = map[string][]T{}
-	}
-	if _, ok := g.by[k]; !ok {
-		g.keys = append(g.keys, k)
-	}
-	g.by[k] = append(g.by[k], v)
-}
-
-func (g *grouped[T]) sorted() []string {
-	k := slices.Clone(g.keys)
-	slices.Sort(k)
-	return k
-}
-
-func distinct(xs []string) []string {
-	out := []string{}
-	for _, x := range xs {
-		if !slices.Contains(out, x) {
-			out = append(out, x)
-		}
-	}
-	return out
-}
-
-func ipv4OK(re *regexp.Regexp, s string) bool {
-	if !re.MatchString(s) {
-		return false
-	}
-	_, _, err := net.ParseCIDR(s + "/32")
-	return err == nil
-}
+func strList(n *source.Node) []item { return tree.StrList(n) }
+func texts(items []item) []string   { return tree.Texts(items) }
+func strp(s string) *string         { return tree.Strp(s) }
+func orNull(s *string) string       { return tree.OrNull(s) }
+func distinct(xs []string) []string { return tree.Distinct(xs) }
+func nonNil(s []string) []string    { return tree.NonNil(s) }
+func num(n *source.Node) *float64   { return tree.Num(n) }
 
 // Rows the derivation works on.
 
@@ -208,7 +130,7 @@ type instanceRow struct {
 	path           source.Path
 	env            *string
 	host           *string
-	guest          *GuestFields
+	guest          *platform.Fields
 	guestNode      *source.Node
 	upstream       *string
 	networks       []item
@@ -330,19 +252,15 @@ func (c *checker) derive() *Model {
 	// ── Site ────────────────────────────────────────────────────────────────
 	domain := rawSite.Get("domains").Get("services").Str()
 	environments := texts(strList(rawSite.Get("environments")))
-	site := Site{Domains: Domains{Services: domain}, Environments: environments}
-	if d := rawSite.Get("dns"); !d.IsNull() {
-		site.DNS = &DNS{Provider: d.Get("provider").Str(), DistributionGroups: texts(strList(d.Get("distribution_groups")))}
-	}
-	if a := rawSite.Get("acme"); !a.IsNull() {
-		site.Acme = &Acme{Provider: a.Get("provider").Str(), ChallengeZone: a.Get("challenge_zone").Str()}
+	site := Site{
+		Domains: Domains{Services: domain}, Environments: environments,
+		DNS:      dns.ReadSite(rawSite.Get("dns")),
+		Acme:     acme.ReadSite(rawSite.Get("acme")),
+		Identity: identity.ReadSite(rawSite.Get("identity")),
 	}
 	site.AllowFrom = []string{"100.64.0.0/10"}
 	if af := rawSite.Get("allow_from"); !af.IsNull() {
 		site.AllowFrom = texts(strList(af))
-	}
-	if id := rawSite.Get("identity"); !id.IsNull() {
-		site.Identity = &Identity{Provider: id.Get("provider").Str(), RoleNamespace: id.Get("role_namespace").Str()}
 	}
 
 	set.Report(ruleNullEntries, nullEntries...)
@@ -352,46 +270,20 @@ func (c *checker) derive() *Model {
 	envRe := c.pattern("/$defs/environment/pattern")
 	var badEnvs []rule.Item
 	for _, e := range strList(rawSite.Get("environments")) {
-		if !envRe.MatchString(e.text) {
-			badEnvs = append(badEnvs, at(e.text, e.path))
+		if !envRe.MatchString(e.Text) {
+			badEnvs = append(badEnvs, at(e.Text, e.Path))
 		}
 	}
 	set.Report(ruleEnvironmentNames, badEnvs...)
 
-	supported := map[string][]string{
-		"dns":      c.enum("/$defs/site/properties/dns/properties/provider/enum"),
-		"acme":     c.enum("/$defs/site/properties/acme/properties/provider/enum"),
-		"identity": c.enum("/$defs/site/properties/identity/properties/provider/enum"),
-		"platform": c.enum("/$defs/guest/properties/platform/enum"),
-	}
 	var badProviders []rule.Item
-	for _, k := range []string{"dns", "acme", "identity"} {
-		var prov *string
-		switch k {
-		case "dns":
-			if site.DNS == nil {
-				continue
-			}
-			prov = site.DNS.Provider
-		case "acme":
-			if site.Acme == nil {
-				continue
-			}
-			prov = site.Acme.Provider
-		case "identity":
-			if site.Identity == nil {
-				continue
-			}
-			prov = site.Identity.Provider
-		}
-		if !slices.Contains(supported[k], orNull(prov)) {
-			badProviders = append(badProviders, at(fmt.Sprintf("site.%s.provider = %s (supported: %s)", k, orNull(prov), strings.Join(supported[k], ", ")), p("site", k, "provider")))
+	for _, it := range []*rule.Item{dns.Provider(c.sch, site.DNS), acme.Provider(c.sch, site.Acme), identity.Provider(c.sch, site.Identity)} {
+		if it != nil {
+			badProviders = append(badProviders, *it)
 		}
 	}
 	set.Report(ruleProviders, badProviders...)
-	if site.Identity != nil && !c.pattern("/$defs/site/properties/identity/properties/role_namespace/pattern").MatchString(orNull(site.Identity.RoleNamespace)) {
-		set.Fail(ruleRoleNamespace, p("site", "identity", "role_namespace"))
-	}
+	identity.CheckSite(set, c.sch, site.Identity)
 
 	// A missing domain is reported by the schema; the placeholder only keeps
 	// the names below from being empty.
@@ -423,24 +315,8 @@ func (c *checker) derive() *Model {
 			Instances:   instNames[app],
 			Aliases:     map[string]string{},
 		}
-		if sz := an.Get("size"); !sz.IsNull() {
-			a.Size = &Size{Cores: num(sz.Get("cores")), Memory: num(sz.Get("memory")), Disk: num(sz.Get("disk"))}
-		}
-		if si := an.Get("sign_in"); !si.IsNull() {
-			s := &AppSignIn{
-				RedirectPaths: texts(strList(si.Get("redirect_paths"))),
-				Roles:         map[string]*string{},
-				Local:         si.Get("local").Str(),
-				IDTokenClaims: texts(strList(si.Get("id_token_claims"))),
-			}
-			for _, v := range si.Get("roles").KeyNames() {
-				s.Roles[v] = si.Get("roles").Get(v).Str()
-			}
-			if b, ok := si.Get("refresh_tokens").BoolVal(); ok {
-				s.RefreshTokens = b
-			}
-			a.SignIn = s
-		}
+		a.Size = platform.ReadSize(an.Get("size"))
+		a.SignIn = identity.ReadApp(an.Get("sign_in"))
 		for _, al := range aliasNames[app] {
 			a.Aliases[al] = orNull(an.Get("aliases").Get(al).Str())
 		}
@@ -477,11 +353,11 @@ func (c *checker) derive() *Model {
 		}
 		ports := texts(r.ports)
 		for _, pt := range r.ports {
-			if pt.text == "all" || pt.text == nullS {
+			if pt.Text == "all" || pt.Text == nullS {
 				continue
 			}
-			if !portRe.MatchString(pt.text) || portNumber(pt.text) > 65535 {
-				badPorts = append(badPorts, at(label+": "+pt.text, pt.path))
+			if !portRe.MatchString(pt.Text) || portNumber(pt.Text) > 65535 {
+				badPorts = append(badPorts, at(label+": "+pt.Text, pt.Path))
 			}
 		}
 		if slices.Contains(ports, "all") && len(ports) > 1 {
@@ -520,13 +396,11 @@ func (c *checker) derive() *Model {
 	var uses []use
 	for _, r := range roles {
 		for _, g := range r.groups {
-			uses = append(uses, use{g.text, r.path.Child("groups"), g.path})
+			uses = append(uses, use{g.Text, r.path.Child("groups"), g.Path})
 		}
 	}
-	if site.DNS != nil {
-		for _, g := range strList(rawSite.Get("dns").Get("distribution_groups")) {
-			uses = append(uses, use{g.text, p("site", "dns", "distribution_groups"), g.path})
-		}
+	for _, g := range dns.GroupUses(site.DNS, rawSite.Get("dns")) {
+		uses = append(uses, use{g.Text, p("site", "dns", "distribution_groups"), g.Path})
 	}
 	var undeclared, unused []rule.Item
 	for _, u := range uses {
@@ -571,13 +445,13 @@ func (c *checker) derive() *Model {
 	for _, r := range roles {
 		addGN(nameRow{r.group, "role " + r.role + " of " + r.thing, r.path})
 	}
-	var gn grouped[nameRow]
+	var gn tree.Grouped[nameRow]
 	for _, r := range gnRows {
-		gn.add(r.name, r)
+		gn.Add(r.name, r)
 	}
 	var collisions []rule.Item
-	for _, k := range gn.sorted() {
-		g := gn.by[k]
+	for _, k := range gn.Sorted() {
+		g := gn.By[k]
 		if len(g) > 1 {
 			whats := make([]string, len(g))
 			for i, x := range g {
@@ -642,8 +516,8 @@ func (c *checker) derive() *Model {
 	}
 	for _, n := range networkNames {
 		for _, r := range routers[n] {
-			if r.text != nullS && !labelRe.MatchString(r.text) {
-				routedNames = append(routedNames, at("routed."+n+".routers: "+r.text, r.path))
+			if r.Text != nullS && !labelRe.MatchString(r.Text) {
+				routedNames = append(routedNames, at("routed."+n+".routers: "+r.Text, r.Path))
 			}
 		}
 	}
@@ -674,7 +548,7 @@ func (c *checker) derive() *Model {
 		if (r.address == nil) == (r.rng == nil) {
 			addrXorRange = append(addrXorRange, at(r.name, r.owner))
 		}
-		if r.address != nil && !ipv4OK(ipv4Re, *r.address) {
+		if r.address != nil && !tree.IPv4OK(ipv4Re, *r.address) {
 			badAddrs = append(badAddrs, at(r.name+": "+*r.address, r.owner.Child("address")))
 		}
 		if r.rng != nil {
@@ -688,13 +562,13 @@ func (c *checker) derive() *Model {
 			}
 		}
 	}
-	var dupRes grouped[resourceRow]
+	var dupRes tree.Grouped[resourceRow]
 	for _, r := range resources {
-		dupRes.add(r.name, r)
+		dupRes.Add(r.name, r)
 	}
 	var dupResources []rule.Item
-	for _, k := range dupRes.sorted() {
-		if g := dupRes.by[k]; len(g) > 1 {
+	for _, k := range dupRes.Sorted() {
+		if g := dupRes.By[k]; len(g) > 1 {
 			nets := make([]string, len(g))
 			for i, x := range g {
 				nets[i] = x.network
@@ -721,10 +595,8 @@ func (c *checker) derive() *Model {
 				}
 			}
 			row.host = in.Get("host").Str()
-			if g := in.Get("guest"); !g.IsNull() {
-				row.guest = &GuestFields{Platform: g.Get("platform").Str(), Node: g.Get("node").Str(), VMID: num(g.Get("vm_id")), IP: g.Get("ip").Str()}
-				row.guestNode = g
-			}
+			row.guest = platform.ReadFields(in.Get("guest"))
+			row.guestNode = in.Get("guest")
 			row.upstream = in.Get("upstream").Str()
 			row.networks = strList(in.Get("networks"))
 			row.composeProject = in.Get("compose_project").Str()
@@ -752,7 +624,7 @@ func (c *checker) derive() *Model {
 			resTaken = append(resTaken, at(r.name, r.owner))
 		}
 	}
-	var dupAddr grouped[resourceRow]
+	var dupAddr tree.Grouped[resourceRow]
 	for _, r := range resources {
 		k := nullS
 		if r.address != nil {
@@ -760,11 +632,11 @@ func (c *checker) derive() *Model {
 		} else if r.rng != nil {
 			k = *r.rng
 		}
-		dupAddr.add(k, r)
+		dupAddr.Add(k, r)
 	}
 	var dupAddrs []rule.Item
-	for _, k := range dupAddr.sorted() {
-		if g := dupAddr.by[k]; len(g) > 1 && k != nullS {
+	for _, k := range dupAddr.Sorted() {
+		if g := dupAddr.By[k]; len(g) > 1 && k != nullS {
 			names := make([]string, len(g))
 			for i, x := range g {
 				names[i] = x.name
@@ -805,18 +677,19 @@ func (c *checker) derive() *Model {
 		instanceEnv[i.name] = i.env
 	}
 
-	var badInstNames, dupInsts, hostXorGuest, badUpstreams, noAcme, guestHost, badCompose, dupCompose []rule.Item
+	var badInstNames, dupInsts, hostXorGuest, badUpstreams, guestHost, badCompose, dupCompose []rule.Item
+	var upstreams []acme.Named
 	for _, i := range insts {
 		if i.env == nil {
 			badInstNames = append(badInstNames, at(i.app+": "+i.name, i.path))
 		}
 	}
-	var di grouped[instanceRow]
+	var di tree.Grouped[instanceRow]
 	for _, i := range insts {
-		di.add(i.name, i)
+		di.Add(i.name, i)
 	}
-	for _, k := range di.sorted() {
-		if g := di.by[k]; len(g) > 1 {
+	for _, k := range di.Sorted() {
+		if g := di.By[k]; len(g) > 1 {
 			apps := make([]string, len(g))
 			for j, x := range g {
 				apps[j] = x.app
@@ -836,8 +709,8 @@ func (c *checker) derive() *Model {
 		if i.upstream != nil && !upstreamOK(upRe, *i.upstream) {
 			badUpstreams = append(badUpstreams, at(i.name+": "+*i.upstream, i.path.Child("upstream")))
 		}
-		if site.Acme == nil && i.upstream != nil {
-			noAcme = append(noAcme, at(i.name, i.path.Child("upstream")))
+		if i.upstream != nil {
+			upstreams = append(upstreams, acme.Named{Name: i.name, Path: i.path.Child("upstream")})
 		}
 		if i.guest != nil && (i.composeProject != nil || len(i.networks) > 0) {
 			f := "networks"
@@ -850,7 +723,7 @@ func (c *checker) derive() *Model {
 			badCompose = append(badCompose, at(fmt.Sprintf("%s: %q", i.name, *i.composeProject), i.path.Child("compose_project")))
 		}
 	}
-	var dc grouped[instanceRow]
+	var dc tree.Grouped[instanceRow]
 	for _, i := range insts {
 		in := instances[i.name]
 		if i.host == nil {
@@ -861,10 +734,10 @@ func (c *checker) derive() *Model {
 			cp = *i.composeProject
 		}
 		_ = in
-		dc.add(*i.host+"/"+cp, i)
+		dc.Add(*i.host+"/"+cp, i)
 	}
-	for _, k := range dc.sorted() {
-		if g := dc.by[k]; len(g) > 1 {
+	for _, k := range dc.Sorted() {
+		if g := dc.By[k]; len(g) > 1 {
 			names := make([]string, len(g))
 			for j, x := range g {
 				names[j] = x.name
@@ -897,12 +770,12 @@ func (c *checker) derive() *Model {
 			aliasIsInst = append(aliasIsInst, at(a.app+": "+a.alias, a.path))
 		}
 	}
-	var da grouped[aliasRow]
+	var da tree.Grouped[aliasRow]
 	for _, a := range aliases {
-		da.add(a.alias, a)
+		da.Add(a.alias, a)
 	}
-	for _, k := range da.sorted() {
-		if g := da.by[k]; len(g) > 1 {
+	for _, k := range da.Sorted() {
+		if g := da.By[k]; len(g) > 1 {
 			apps := make([]string, len(g))
 			for j, x := range g {
 				apps[j] = x.app
@@ -944,25 +817,18 @@ func (c *checker) derive() *Model {
 		}
 	}
 
-	// The only formula for challenge names: Caddy's override domain and the
-	// _acme-challenge CNAME both take `target` from here. A routed device asks
-	// for no certificate.
-	acmeNames := map[string]AcmeName{}
-	if site.Acme != nil {
-		for fqdn, s := range services {
-			if s.Instance == nil {
-				continue
-			}
-			label := strings.ReplaceAll(fqdn, ".", "-")
-			acmeNames[fqdn] = AcmeName{Name: s.Name, Label: label, Target: label + "." + orNull(site.Acme.ChallengeZone)}
+	// The challenge names of the names that belong to an instance; a routed
+	// device asks for no certificate.
+	instanceNamed := map[string]string{}
+	for fqdn, sn := range services {
+		if sn.Instance != nil {
+			instanceNamed[fqdn] = sn.Name
 		}
 	}
-	var longLabels []rule.Item
+	acmeNames := acme.Names(site.Acme, instanceNamed)
+	var fqdns []acme.Named
 	for _, r := range nameRows {
-		fqdn := r.name + "." + suffix
-		if len(strings.ReplaceAll(fqdn, ".", "-")) > 63 {
-			longLabels = append(longLabels, at(fqdn, r.path))
-		}
+		fqdns = append(fqdns, acme.Named{Name: r.name + "." + suffix, Path: r.path})
 	}
 
 	// ── Conventions ─────────────────────────────────────────────────────────
@@ -1010,8 +876,8 @@ func (c *checker) derive() *Model {
 	for _, r := range roles {
 		var protos []string
 		for _, pt := range r.ports {
-			if portRe.MatchString(pt.text) {
-				protos = append(protos, strings.SplitN(pt.text, "/", 2)[0])
+			if portRe.MatchString(pt.Text) {
+				protos = append(protos, strings.SplitN(pt.Text, "/", 2)[0])
 			}
 		}
 		if slices.Contains(texts(r.ports), "all") {
@@ -1029,8 +895,8 @@ func (c *checker) derive() *Model {
 				Destination: r.destination, Protocol: proto, Ports: []string{},
 			}
 			for _, pt := range r.ports {
-				if portRe.MatchString(pt.text) {
-					parts := strings.SplitN(pt.text, "/", 2)
+				if portRe.MatchString(pt.Text) {
+					parts := strings.SplitN(pt.Text, "/", 2)
 					if parts[0] == proto {
 						pol.Ports = append(pol.Ports, parts[1])
 					}
@@ -1040,155 +906,28 @@ func (c *checker) derive() *Model {
 		}
 	}
 
-	// ── Guests ──────────────────────────────────────────────────────────────
-	type guestRow struct {
-		name, app, platform, vmIDs, ip string
-		vmID                           *float64
-		path                           source.Path
-	}
-	var guestRows []guestRow
-	guests := map[string]Guest{}
+	// ── Guests and sign-in, the features that need the instances ───────────
+	var guestInsts []platform.Instance
 	for _, i := range insts {
-		if i.guest == nil {
-			continue
-		}
-		vmIDs := nullS
-		if v := i.guestNode.Get("vm_id"); v != nil && i.guest.VMID != nil {
-			vmIDs = formatNumber(*i.guest.VMID)
-		}
-		guestRows = append(guestRows, guestRow{name: i.name, app: i.app, platform: orNull(i.guest.Platform), vmID: i.guest.VMID, vmIDs: vmIDs, ip: orNull(i.guest.IP), path: i.path.Child("guest")})
-		if _, ok := guests[i.name]; !ok {
-			guests[i.name] = Guest{App: i.app, Platform: i.guest.Platform, Node: i.guest.Node, VMID: i.guest.VMID, IP: i.guest.IP, Size: apps[i.app].Size}
+		if i.guest != nil {
+			guestInsts = append(guestInsts, platform.Instance{Name: i.name, App: i.app, Fields: i.guest, Node: i.guestNode, Path: i.path, Size: apps[i.app].Size})
 		}
 	}
-	var badPlatforms, badVMIDs, dupVMIDs, dupIPs, badIPs []rule.Item
-	for _, g := range guestRows {
-		if !slices.Contains(supported["platform"], g.platform) {
-			badPlatforms = append(badPlatforms, at(fmt.Sprintf("%s: %s (supported: %s)", g.name, g.platform, strings.Join(supported["platform"], ", ")), g.path.Child("platform")))
-		}
-		if g.vmID == nil || *g.vmID < 100 || *g.vmID != float64(int64(*g.vmID)) {
-			badVMIDs = append(badVMIDs, at(g.name+": "+g.vmIDs, g.path.Child("vm_id")))
-		}
-		if !ipv4OK(ipv4Re, g.ip) {
-			badIPs = append(badIPs, at(g.name+": "+g.ip, g.path.Child("ip")))
+	var signing []identity.Signing
+	for _, app := range appNames {
+		if si := apps[app].SignIn; si != nil {
+			signing = append(signing, identity.Signing{App: app, SignIn: si, Node: appNode(app).Get("sign_in")})
 		}
 	}
-	var dv, dip grouped[guestRow]
-	for _, g := range guestRows {
-		dv.add(g.platform+"/"+g.vmIDs, g)
-		dip.add(g.platform+"/"+g.ip, g)
+	var instNamed, aliasNamed []identity.Name
+	for _, i := range insts {
+		instNamed = append(instNamed, identity.Name{Name: i.name, App: i.app, Env: i.env})
 	}
-	for _, pair := range []struct {
-		g   *grouped[guestRow]
-		out *[]rule.Item
-		f   string
-	}{{&dv, &dupVMIDs, "vm_id"}, {&dip, &dupIPs, "ip"}} {
-		for _, k := range pair.g.sorted() {
-			if g := pair.g.by[k]; len(g) > 1 {
-				names := make([]string, len(g))
-				for j, x := range g {
-					names[j] = x.name
-				}
-				text := fmt.Sprintf("%s (%s)", k, strings.Join(names, ", "))
-				for _, x := range g {
-					*pair.out = append(*pair.out, at(text, x.path.Child(pair.f)))
-				}
-			}
-		}
+	for _, a := range aliases {
+		aliasNamed = append(aliasNamed, identity.Name{Name: a.alias, App: a.app, Env: instanceEnv[a.instance]})
 	}
 
-	// ── Sign-in ─────────────────────────────────────────────────────────────
-	// One registration per app and environment with every name of that
-	// environment's instances and the aliases pointing at them, plus
-	// <app>-local when sign_in.local is set.
-	type regRow struct {
-		key, app string
-		env      *string
-		local    bool
-		urls     []string
-	}
-	var regRows []regRow
-	for _, app := range appNames {
-		if apps[app].SignIn == nil {
-			continue
-		}
-		var envs []string
-		for _, i := range insts {
-			if i.app == app && i.env != nil {
-				envs = append(envs, *i.env)
-			}
-		}
-		for _, env := range distinct(envs) {
-			urls := []string{}
-			for _, i := range insts {
-				if i.app == app && i.env != nil && *i.env == env {
-					urls = append(urls, "https://"+i.name+"."+suffix)
-				}
-			}
-			for _, a := range aliases {
-				if a.app == app {
-					if e := instanceEnv[a.instance]; e != nil && *e == env {
-						urls = append(urls, "https://"+a.alias+"."+suffix)
-					}
-				}
-			}
-			regRows = append(regRows, regRow{key: app + "-" + env, app: app, env: strp(env), urls: urls})
-		}
-	}
-	for _, app := range appNames {
-		if si := apps[app].SignIn; si != nil && si.Local != nil {
-			regRows = append(regRows, regRow{key: app + "-local", app: app, local: true, urls: []string{*si.Local}})
-		}
-	}
-	signIn := map[string]SignIn{}
-	var dr grouped[regRow]
-	for _, r := range regRows {
-		dr.add(r.key, r)
-		if _, ok := signIn[r.key]; ok {
-			continue
-		}
-		si := apps[r.app].SignIn
-		reg := SignIn{App: r.app, Env: r.env, Local: r.local, URLs: r.urls, RedirectURIs: []string{}, Roles: si.Roles, RefreshTokens: si.RefreshTokens, IDTokenClaims: si.IDTokenClaims}
-		for _, u := range r.urls {
-			for _, pth := range si.RedirectPaths {
-				reg.RedirectURIs = append(reg.RedirectURIs, u+pth)
-			}
-		}
-		signIn[r.key] = reg
-	}
-	var dupRegs, noIdentity, badRedirects []rule.Item
-	for _, k := range dr.sorted() {
-		if g := dr.by[k]; len(g) > 1 {
-			names := make([]string, len(g))
-			for j, x := range g {
-				names[j] = x.app
-			}
-			text := fmt.Sprintf("%s (%s)", k, strings.Join(names, ", "))
-			for _, x := range g {
-				dupRegs = append(dupRegs, at(text, p("apps", x.app, "sign_in")))
-			}
-		}
-	}
-	for _, app := range appNames {
-		si := apps[app].SignIn
-		if si == nil {
-			continue
-		}
-		if site.Identity == nil {
-			noIdentity = append(noIdentity, at(app, p("apps", app, "sign_in")))
-		}
-		rp := strList(appNode(app).Get("sign_in").Get("redirect_paths"))
-		if len(rp) == 0 {
-			badRedirects = append(badRedirects, at(app+": (none)", p("apps", app, "sign_in", "redirect_paths")))
-		}
-		for _, x := range rp {
-			if !strings.HasPrefix(x.text, "/") {
-				badRedirects = append(badRedirects, at(app+": "+x.text, x.path))
-			}
-		}
-	}
-
-	// ── Report, in the order the modules did ────────────────────────────────
+	// ── Report; reportOrder puts the findings in the order the modules did ──
 	set.Report(ruleAppNames, badApps...)
 	if groupsNotMap {
 		set.Fail(ruleGroupsNotMap, p("groups"))
@@ -1214,12 +953,12 @@ func (c *checker) derive() *Model {
 	set.Report(ruleGuestHostFields, guestHost...)
 	set.Report(ruleDuplicateCompose, dupCompose...)
 	set.Report(ruleNotMaps, notMaps...)
-	set.Report(ruleUpstreamNoAcme, noAcme...)
+	acme.CheckUpstreams(set, site.Acme, upstreams)
 	set.Report(ruleComposeProjects, badCompose...)
 	set.Report(ruleAliasTargets, aliasTargets...)
 	set.Report(ruleAliasIsInstance, aliasIsInst...)
 	set.Report(ruleDuplicateAliases, dupAliases...)
-	set.Report(ruleLongLabels, longLabels...)
+	acme.CheckLabels(set, fqdns)
 	set.Report(ruleAliasNames, badAliasNames...)
 	set.Report(ruleAccessNotMaps, accessNotMaps...)
 	set.Report(ruleNoRoles, noRoles...)
@@ -1229,14 +968,8 @@ func (c *checker) derive() *Model {
 	set.Report(ruleAllNotAlone, allNotAlone...)
 	set.Report(ruleAllOnApp, allOnApp...)
 	set.Report(ruleRepeatedEntries, repeated...)
-	set.Report(ruleBadIPs, badIPs...)
-	set.Report(ruleDuplicateVMIDs, dupVMIDs...)
-	set.Report(ruleDuplicateIPs, dupIPs...)
-	set.Report(rulePlatforms, badPlatforms...)
-	set.Report(ruleVMIDs, badVMIDs...)
-	set.Report(ruleDuplicateRegs, dupRegs...)
-	set.Report(ruleSignInNoIdentity, noIdentity...)
-	set.Report(ruleRedirectPaths, badRedirects...)
+	guests := platform.Guests(set, c.sch, guestInsts)
+	signIn := identity.Registrations(set, site.Identity, signing, instNamed, aliasNamed, suffix)
 	set.Report(ruleConventionKeys, badConvKeys...)
 	desc := ""
 	if conventions.AliasNames != nil {
@@ -1250,13 +983,6 @@ func (c *checker) derive() *Model {
 	}
 }
 
-func nonNil(s []string) []string {
-	if s == nil {
-		return []string{}
-	}
-	return s
-}
-
 func sortedKeys[V any](m map[string]V) []string {
 	out := make([]string, 0, len(m))
 	for k := range m {
@@ -1265,16 +991,6 @@ func sortedKeys[V any](m map[string]V) []string {
 	slices.Sort(out)
 	return out
 }
-
-func num(n *source.Node) *float64 {
-	f, ok := n.Number()
-	if !ok {
-		return nil
-	}
-	return &f
-}
-
-func formatNumber(f float64) string { return strconv.FormatFloat(f, 'f', -1, 64) }
 
 // portNumber is the number after the slash, or a value above every port when
 // there is none.

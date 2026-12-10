@@ -1,0 +1,17 @@
+# Test catalog: one app with two instances and an alias each, internal DNS on.
+schema: 1
+site:
+  domains: { services: svc.example.org }
+  environments: [prod]
+  dns: { provider: netbird-zone, distribution_groups: [staff] }
+groups:
+  staff: directory
+apps:
+  wiki:
+    access: { user: { ports: [tcp/443], groups: [staff] } }
+    instances:
+      wiki-01-prod: { host: apps-01 }
+      wiki-02-prod: { host: apps-02 }
+    aliases:
+      wiki: wiki-01-prod
+      wiki-next: wiki-02-prod

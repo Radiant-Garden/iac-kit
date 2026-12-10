@@ -42,13 +42,25 @@ type Record struct {
 	Type    string `json:"type"`
 	// Values is null where the value is not known here: an instance name (it
 	// points at its peer) or an address the root supplies (To names it).
-	Values  *[]string `json:"values"`
-	To      *string   `json:"to"`
-	TTL     *float64  `json:"ttl"`
-	Source  string    `json:"source"`
-	Detail  string    `json:"detail"`
-	Note    *string   `json:"note"`
-	Protect bool      `json:"protect"`
+	Values *[]string `json:"values"`
+	// Kind says what the value is: "stated" (values, from the file, the
+	// catalog or mail: none), "peer" (an instance name: it points at the
+	// peer of the instance Peer names) or "address" (it points at the
+	// address To names).
+	Kind string  `json:"kind"`
+	Peer *string `json:"peer"`
+	To   *string `json:"to"`
+	// EndsAt is the instance whose peer the name finally depends on,
+	// following CNAMEs through the list in the same horizon: an instance
+	// name ends at itself, an alias at its instance, a CNAME at whatever its
+	// target ends at. Null where the chain ends at a value, an address or a
+	// name outside the list.
+	EndsAt  *string  `json:"ends_at"`
+	TTL     *float64 `json:"ttl"`
+	Source  string   `json:"source"`
+	Detail  string   `json:"detail"`
+	Note    *string  `json:"note"`
+	Protect bool     `json:"protect"`
 }
 
 // RootAddress is what a root gives for an address marked tofu.

@@ -35,11 +35,14 @@
       "protect": false,
       "source": "records",
       "to": null,
+      "ends_at": "wiki-01-prod",
       "ttl": null,
       "type": "CNAME",
       "values": [
         "wiki.svc.example.org"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "svc.example.org"
     },
     "internal/svc.example.org/files/CNAME": {
@@ -51,11 +54,14 @@
       "protect": false,
       "source": "records",
       "to": null,
+      "ends_at": null,
       "ttl": null,
       "type": "CNAME",
       "values": [
         "nas.svc.example.org"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "svc.example.org"
     },
     "internal/svc.example.org/metrics-01-prod/CNAME": {
@@ -67,9 +73,12 @@
       "protect": false,
       "source": "catalog",
       "to": null,
+      "ends_at": "metrics-01-prod",
       "ttl": null,
       "type": "CNAME",
       "values": null,
+      "kind": "peer",
+      "peer": "metrics-01-prod",
       "zone": "svc.example.org"
     },
     "internal/svc.example.org/nas/A": {
@@ -81,11 +90,14 @@
       "protect": false,
       "source": "records",
       "to": "nas",
+      "ends_at": null,
       "ttl": null,
       "type": "A",
       "values": [
         "192.0.2.60"
       ],
+      "kind": "address",
+      "peer": null,
       "zone": "svc.example.org"
     },
     "internal/svc.example.org/nas/AAAA": {
@@ -97,11 +109,14 @@
       "protect": false,
       "source": "records",
       "to": "nas",
+      "ends_at": null,
       "ttl": null,
       "type": "AAAA",
       "values": [
         "2001:db8::60"
       ],
+      "kind": "address",
+      "peer": null,
       "zone": "svc.example.org"
     },
     "internal/svc.example.org/printer/A": {
@@ -113,11 +128,14 @@
       "protect": false,
       "source": "catalog",
       "to": null,
+      "ends_at": null,
       "ttl": null,
       "type": "A",
       "values": [
         "192.0.2.50"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "svc.example.org"
     },
     "internal/svc.example.org/resolver-01-prod/CNAME": {
@@ -129,9 +147,12 @@
       "protect": false,
       "source": "catalog",
       "to": null,
+      "ends_at": "resolver-01-prod",
       "ttl": null,
       "type": "CNAME",
       "values": null,
+      "kind": "peer",
+      "peer": "resolver-01-prod",
       "zone": "svc.example.org"
     },
     "internal/svc.example.org/resolver-02-prod/CNAME": {
@@ -143,9 +164,12 @@
       "protect": false,
       "source": "catalog",
       "to": null,
+      "ends_at": "resolver-02-prod",
       "ttl": null,
       "type": "CNAME",
       "values": null,
+      "kind": "peer",
+      "peer": "resolver-02-prod",
       "zone": "svc.example.org"
     },
     "internal/svc.example.org/resolver/CNAME": {
@@ -157,11 +181,14 @@
       "protect": false,
       "source": "catalog",
       "to": null,
+      "ends_at": "resolver-01-prod",
       "ttl": null,
       "type": "CNAME",
       "values": [
         "resolver-01-prod.svc.example.org"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "svc.example.org"
     },
     "internal/svc.example.org/scanner/A": {
@@ -173,11 +200,14 @@
       "protect": false,
       "source": "records",
       "to": null,
+      "ends_at": null,
       "ttl": null,
       "type": "A",
       "values": [
         "192.0.2.61"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "svc.example.org"
     },
     "internal/svc.example.org/tracker-01-staging/CNAME": {
@@ -189,9 +219,12 @@
       "protect": false,
       "source": "catalog",
       "to": null,
+      "ends_at": "tracker-01-staging",
       "ttl": null,
       "type": "CNAME",
       "values": null,
+      "kind": "peer",
+      "peer": "tracker-01-staging",
       "zone": "svc.example.org"
     },
     "internal/svc.example.org/tracker-staging/CNAME": {
@@ -203,11 +236,14 @@
       "protect": false,
       "source": "catalog",
       "to": null,
+      "ends_at": "tracker-01-staging",
       "ttl": null,
       "type": "CNAME",
       "values": [
         "tracker-01-staging.svc.example.org"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "svc.example.org"
     },
     "internal/svc.example.org/wiki-01-dev/CNAME": {
@@ -219,9 +255,12 @@
       "protect": false,
       "source": "catalog",
       "to": null,
+      "ends_at": "wiki-01-dev",
       "ttl": null,
       "type": "CNAME",
       "values": null,
+      "kind": "peer",
+      "peer": "wiki-01-dev",
       "zone": "svc.example.org"
     },
     "internal/svc.example.org/wiki-01-prod/CNAME": {
@@ -233,9 +272,12 @@
       "protect": false,
       "source": "catalog",
       "to": null,
+      "ends_at": "wiki-01-prod",
       "ttl": null,
       "type": "CNAME",
       "values": null,
+      "kind": "peer",
+      "peer": "wiki-01-prod",
       "zone": "svc.example.org"
     },
     "internal/svc.example.org/wiki-02-prod/CNAME": {
@@ -247,9 +289,12 @@
       "protect": false,
       "source": "catalog",
       "to": null,
+      "ends_at": "wiki-02-prod",
       "ttl": null,
       "type": "CNAME",
       "values": null,
+      "kind": "peer",
+      "peer": "wiki-02-prod",
       "zone": "svc.example.org"
     },
     "internal/svc.example.org/wiki-dev/CNAME": {
@@ -261,11 +306,14 @@
       "protect": false,
       "source": "catalog",
       "to": null,
+      "ends_at": "wiki-01-dev",
       "ttl": null,
       "type": "CNAME",
       "values": [
         "wiki-01-dev.svc.example.org"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "svc.example.org"
     },
     "internal/svc.example.org/wiki-next/CNAME": {
@@ -277,11 +325,14 @@
       "protect": false,
       "source": "catalog",
       "to": null,
+      "ends_at": "wiki-02-prod",
       "ttl": null,
       "type": "CNAME",
       "values": [
         "wiki-02-prod.svc.example.org"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "svc.example.org"
     },
     "internal/svc.example.org/wiki/CNAME": {
@@ -293,11 +344,14 @@
       "protect": false,
       "source": "catalog",
       "to": null,
+      "ends_at": "wiki-01-prod",
       "ttl": null,
       "type": "CNAME",
       "values": [
         "wiki-01-prod.svc.example.org"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "svc.example.org"
     },
     "public/acme.example.com/*._domainkey/TXT": {
@@ -309,11 +363,14 @@
       "protect": false,
       "source": "mail",
       "to": null,
+      "ends_at": null,
       "ttl": null,
       "type": "TXT",
       "values": [
         "v=DKIM1; p="
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "acme.example.com"
     },
     "public/acme.example.com/@/MX": {
@@ -325,11 +382,14 @@
       "protect": false,
       "source": "mail",
       "to": null,
+      "ends_at": null,
       "ttl": null,
       "type": "MX",
       "values": [
         "0 ."
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "acme.example.com"
     },
     "public/acme.example.com/@/TXT": {
@@ -341,11 +401,14 @@
       "protect": false,
       "source": "mail",
       "to": null,
+      "ends_at": null,
       "ttl": null,
       "type": "TXT",
       "values": [
         "v=spf1 -all"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "acme.example.com"
     },
     "public/acme.example.com/_dmarc/TXT": {
@@ -357,11 +420,14 @@
       "protect": false,
       "source": "mail",
       "to": null,
+      "ends_at": null,
       "ttl": null,
       "type": "TXT",
       "values": [
         "v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "acme.example.com"
     },
     "public/example.org/@/A": {
@@ -373,9 +439,12 @@
       "protect": true,
       "source": "records",
       "to": "web",
+      "ends_at": null,
       "ttl": null,
       "type": "A",
       "values": null,
+      "kind": "address",
+      "peer": null,
       "zone": "example.org"
     },
     "public/example.org/@/AAAA": {
@@ -387,9 +456,12 @@
       "protect": true,
       "source": "records",
       "to": "web",
+      "ends_at": null,
       "ttl": null,
       "type": "AAAA",
       "values": null,
+      "kind": "address",
+      "peer": null,
       "zone": "example.org"
     },
     "public/example.org/@/CAA": {
@@ -401,11 +473,14 @@
       "protect": true,
       "source": "records",
       "to": null,
+      "ends_at": null,
       "ttl": null,
       "type": "CAA",
       "values": [
         "0 issue \"ca.example.net\""
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "example.org"
     },
     "public/example.org/@/MX": {
@@ -417,11 +492,14 @@
       "protect": true,
       "source": "records",
       "to": null,
+      "ends_at": null,
       "ttl": null,
       "type": "MX",
       "values": [
         "0 example-org.mail.example.net"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "example.org"
     },
     "public/example.org/@/TXT": {
@@ -433,12 +511,15 @@
       "protect": true,
       "source": "records",
       "to": null,
+      "ends_at": null,
       "ttl": 3600,
       "type": "TXT",
       "values": [
         "v=spf1 include:spf.example.net -all",
         "site-verification=4f1c2a"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "example.org"
     },
     "public/example.org/_dmarc/TXT": {
@@ -450,11 +531,14 @@
       "protect": false,
       "source": "records",
       "to": null,
+      "ends_at": null,
       "ttl": null,
       "type": "TXT",
       "values": [
         "v=DMARC1; p=quarantine; rua=mailto:dmarc@example.org"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "example.org"
     },
     "public/example.org/_sip._tcp/SRV": {
@@ -466,11 +550,14 @@
       "protect": false,
       "source": "records",
       "to": null,
+      "ends_at": null,
       "ttl": null,
       "type": "SRV",
       "values": [
         "10 5 5060 sip.example.net."
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "example.org"
     },
     "public/example.org/autodiscover/CNAME": {
@@ -482,11 +569,14 @@
       "protect": false,
       "source": "records",
       "to": null,
+      "ends_at": null,
       "ttl": null,
       "type": "CNAME",
       "values": [
         "autodiscover.example.net"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "example.org"
     },
     "public/example.org/selector1._domainkey/CNAME": {
@@ -498,11 +588,14 @@
       "protect": false,
       "source": "records",
       "to": null,
+      "ends_at": null,
       "ttl": null,
       "type": "CNAME",
       "values": [
         "selector1-example-org._domainkey.example.net"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "example.org"
     },
     "public/example.org/vpn/A": {
@@ -514,11 +607,14 @@
       "protect": false,
       "source": "records",
       "to": "office",
+      "ends_at": null,
       "ttl": null,
       "type": "A",
       "values": [
         "203.0.113.10"
       ],
+      "kind": "address",
+      "peer": null,
       "zone": "example.org"
     },
     "public/example.org/www/A": {
@@ -530,9 +626,12 @@
       "protect": false,
       "source": "records",
       "to": "web",
+      "ends_at": null,
       "ttl": null,
       "type": "A",
       "values": null,
+      "kind": "address",
+      "peer": null,
       "zone": "example.org"
     },
     "public/example.org/www/AAAA": {
@@ -544,9 +643,12 @@
       "protect": false,
       "source": "records",
       "to": "web",
+      "ends_at": null,
       "ttl": null,
       "type": "AAAA",
       "values": null,
+      "kind": "address",
+      "peer": null,
       "zone": "example.org"
     },
     "public/svc.example.org/_acme-challenge.metrics-01-prod/CNAME": {
@@ -558,11 +660,14 @@
       "protect": false,
       "source": "catalog",
       "to": null,
+      "ends_at": null,
       "ttl": null,
       "type": "CNAME",
       "values": [
         "metrics-01-prod-svc-example-org.acme.example.com"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "svc.example.org"
     },
     "public/svc.example.org/_acme-challenge.resolver-01-prod/CNAME": {
@@ -574,11 +679,14 @@
       "protect": false,
       "source": "catalog",
       "to": null,
+      "ends_at": null,
       "ttl": null,
       "type": "CNAME",
       "values": [
         "resolver-01-prod-svc-example-org.acme.example.com"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "svc.example.org"
     },
     "public/svc.example.org/_acme-challenge.resolver-02-prod/CNAME": {
@@ -590,11 +698,14 @@
       "protect": false,
       "source": "catalog",
       "to": null,
+      "ends_at": null,
       "ttl": null,
       "type": "CNAME",
       "values": [
         "resolver-02-prod-svc-example-org.acme.example.com"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "svc.example.org"
     },
     "public/svc.example.org/_acme-challenge.resolver/CNAME": {
@@ -606,11 +717,14 @@
       "protect": false,
       "source": "catalog",
       "to": null,
+      "ends_at": null,
       "ttl": null,
       "type": "CNAME",
       "values": [
         "resolver-svc-example-org.acme.example.com"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "svc.example.org"
     },
     "public/svc.example.org/_acme-challenge.tracker-01-staging/CNAME": {
@@ -622,11 +736,14 @@
       "protect": false,
       "source": "catalog",
       "to": null,
+      "ends_at": null,
       "ttl": null,
       "type": "CNAME",
       "values": [
         "tracker-01-staging-svc-example-org.acme.example.com"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "svc.example.org"
     },
     "public/svc.example.org/_acme-challenge.tracker-staging/CNAME": {
@@ -638,11 +755,14 @@
       "protect": false,
       "source": "catalog",
       "to": null,
+      "ends_at": null,
       "ttl": null,
       "type": "CNAME",
       "values": [
         "tracker-staging-svc-example-org.acme.example.com"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "svc.example.org"
     },
     "public/svc.example.org/_acme-challenge.wiki-01-dev/CNAME": {
@@ -654,11 +774,14 @@
       "protect": false,
       "source": "catalog",
       "to": null,
+      "ends_at": null,
       "ttl": null,
       "type": "CNAME",
       "values": [
         "wiki-01-dev-svc-example-org.acme.example.com"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "svc.example.org"
     },
     "public/svc.example.org/_acme-challenge.wiki-01-prod/CNAME": {
@@ -670,11 +793,14 @@
       "protect": false,
       "source": "catalog",
       "to": null,
+      "ends_at": null,
       "ttl": null,
       "type": "CNAME",
       "values": [
         "wiki-01-prod-svc-example-org.acme.example.com"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "svc.example.org"
     },
     "public/svc.example.org/_acme-challenge.wiki-02-prod/CNAME": {
@@ -686,11 +812,14 @@
       "protect": false,
       "source": "catalog",
       "to": null,
+      "ends_at": null,
       "ttl": null,
       "type": "CNAME",
       "values": [
         "wiki-02-prod-svc-example-org.acme.example.com"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "svc.example.org"
     },
     "public/svc.example.org/_acme-challenge.wiki-dev/CNAME": {
@@ -702,11 +831,14 @@
       "protect": false,
       "source": "catalog",
       "to": null,
+      "ends_at": null,
       "ttl": null,
       "type": "CNAME",
       "values": [
         "wiki-dev-svc-example-org.acme.example.com"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "svc.example.org"
     },
     "public/svc.example.org/_acme-challenge.wiki-next/CNAME": {
@@ -718,11 +850,14 @@
       "protect": false,
       "source": "catalog",
       "to": null,
+      "ends_at": null,
       "ttl": null,
       "type": "CNAME",
       "values": [
         "wiki-next-svc-example-org.acme.example.com"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "svc.example.org"
     },
     "public/svc.example.org/_acme-challenge.wiki/CNAME": {
@@ -734,11 +869,14 @@
       "protect": false,
       "source": "catalog",
       "to": null,
+      "ends_at": null,
       "ttl": null,
       "type": "CNAME",
       "values": [
         "wiki-svc-example-org.acme.example.com"
       ],
+      "kind": "stated",
+      "peer": null,
       "zone": "svc.example.org"
     }
   },

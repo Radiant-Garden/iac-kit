@@ -132,7 +132,7 @@ internal:                              # zones only clients inside can resolve
 |---|---|---|
 | `zones` | – | `public`: zone => `{ mail }`. `internal`: zone => `{ provider, catalog }`; the services domain where the catalog has `site.dns`, and every internal zone of the file |
 | `addresses` | name | `{ a, aaaa, tofu }`: lists, `null` where the address has none of that family or its value is not known here; `tofu` lists the families the root supplies |
-| `records` | `<public\|internal>/<zone>/<name>/<TYPE>` | `{ horizon, zone, name, fqdn, type, values, to, ttl, source, detail, note, protect }`. `name` is relative to the zone, `@` for the zone itself. `values` is `null` where the value is not known here: an instance name (`detail` names the peer it points at) or an address the root supplies (`to` names it). `source` is `catalog`, `records`, `mail` or `mail+records` |
+| `records` | `<public\|internal>/<zone>/<name>/<TYPE>` | `{ horizon, zone, name, fqdn, type, values, kind, peer, to, ends_at, ttl, source, detail, note, protect }`. `name` is relative to the zone, `@` for the zone itself. `kind` says what the value is: `stated` (in `values`), `peer` (an instance name: it points at the peer of the instance `peer` names) or `address` (it points at the address `to` names). `values` is `null` where the value is not known here: an instance name, or an address the root supplies. `ends_at` is the instance whose peer the name finally depends on, following CNAMEs through the list in the same horizon (an instance name ends at itself, an alias at its instance, a CNAME at where its target ends), `null` where it depends on none. `source` is `catalog`, `records`, `mail` or `mail+records` |
 
 What comes from the catalog:
 

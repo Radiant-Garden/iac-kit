@@ -63,7 +63,9 @@ order.
 ## Rules
 
 Each rule is a function in the program
-([`internal/catalog`](../../../internal/catalog/)) with its own message that
+([`internal/catalog`](../../../internal/catalog/), and for site.dns, site.acme,
+site.identity and guests the packages in
+[`internal/feature`](../../../internal/feature/)) with its own message that
 names what violates it. A broken catalog fails the plan with "Invalid value
 for variable" (the program's verdict, checked in `checked/`), every broken
 rule on a line of its own with file and line; `kit catalog check` prints the

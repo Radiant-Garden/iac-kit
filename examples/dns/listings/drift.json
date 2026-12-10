@@ -1,0 +1,312 @@
+{
+  "public": {
+    "acme.example.com": [
+      {
+        "name": "@",
+        "type": "NS",
+        "ttl": null,
+        "values": [
+          "ns1.example.net.",
+          "ns2.example.net."
+        ]
+      },
+      {
+        "name": "@",
+        "type": "SOA",
+        "ttl": null,
+        "values": [
+          "ns1.example.net. hostmaster.example.net. 2026120301 86400 10800 3600000 3600"
+        ]
+      },
+      {
+        "name": "@",
+        "type": "MX",
+        "ttl": null,
+        "values": [
+          "0 ."
+        ]
+      },
+      {
+        "name": "@",
+        "type": "TXT",
+        "ttl": null,
+        "values": [
+          "v=spf1 -all"
+        ]
+      },
+      {
+        "name": "_dmarc",
+        "type": "TXT",
+        "ttl": null,
+        "values": [
+          "v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s"
+        ]
+      },
+      {
+        "name": "wiki-svc-example-org",
+        "type": "TXT",
+        "ttl": null,
+        "values": [
+          "Zm9vYmFyLXRva2VuLWxlZnQtYmVoaW5k"
+        ]
+      },
+      {
+        "name": "*._domainkey",
+        "type": "TXT",
+        "ttl": null,
+        "values": [
+          "v=DKIM1; p="
+        ]
+      }
+    ],
+    "example.org": [
+      {
+        "name": "@",
+        "type": "NS",
+        "ttl": null,
+        "values": [
+          "ns1.example.net.",
+          "ns2.example.net."
+        ]
+      },
+      {
+        "name": "@",
+        "type": "SOA",
+        "ttl": null,
+        "values": [
+          "ns1.example.net. hostmaster.example.net. 2026120301 86400 10800 3600000 3600"
+        ]
+      },
+      {
+        "name": "@",
+        "type": "A",
+        "ttl": null,
+        "values": [
+          "203.0.113.5"
+        ]
+      },
+      {
+        "name": "@",
+        "type": "AAAA",
+        "ttl": null,
+        "values": [
+          "2001:db8::5"
+        ]
+      },
+      {
+        "name": "@",
+        "type": "CAA",
+        "ttl": null,
+        "values": [
+          "0 issue \"other-ca.example.net\""
+        ]
+      },
+      {
+        "name": "@",
+        "type": "MX",
+        "ttl": null,
+        "values": [
+          "0 example-org.mail.example.net."
+        ]
+      },
+      {
+        "name": "@",
+        "type": "TXT",
+        "ttl": 600,
+        "values": [
+          "v=spf1 include:spf.example.net -all",
+          "site-verification=4f1c2a"
+        ]
+      },
+      {
+        "name": "_dmarc",
+        "type": "TXT",
+        "ttl": null,
+        "values": [
+          "v=DMARC1; p=quarantine; rua=mailto:dmarc@example.org"
+        ]
+      },
+      {
+        "name": "_sip._tcp",
+        "type": "SRV",
+        "ttl": null,
+        "values": [
+          "10 5 5060 sip.example.net."
+        ]
+      },
+      {
+        "name": "autodiscover",
+        "type": "CNAME",
+        "ttl": null,
+        "values": [
+          "AutoDiscover.Example.NET."
+        ]
+      },
+      {
+        "name": "selector1._domainkey",
+        "type": "CNAME",
+        "ttl": null,
+        "values": [
+          "selector1-example-org._domainkey.example.net."
+        ]
+      },
+      {
+        "name": "www",
+        "type": "A",
+        "ttl": null,
+        "values": [
+          "203.0.113.6"
+        ]
+      },
+      {
+        "name": "www",
+        "type": "AAAA",
+        "ttl": null,
+        "values": [
+          "2001:DB8::5"
+        ]
+      },
+      {
+        "name": "old",
+        "type": "A",
+        "ttl": null,
+        "values": [
+          "192.0.2.99"
+        ]
+      },
+      {
+        "name": "_acme-challenge.old",
+        "type": "TXT",
+        "ttl": null,
+        "values": [
+          "c3RyYXk"
+        ]
+      }
+    ],
+    "svc.example.org": [
+      {
+        "name": "@",
+        "type": "NS",
+        "ttl": null,
+        "values": [
+          "ns1.example.net.",
+          "ns2.example.net."
+        ]
+      },
+      {
+        "name": "@",
+        "type": "SOA",
+        "ttl": null,
+        "values": [
+          "ns1.example.net. hostmaster.example.net. 2026120301 86400 10800 3600000 3600"
+        ]
+      },
+      {
+        "name": "_acme-challenge.metrics-01-prod",
+        "type": "CNAME",
+        "ttl": null,
+        "values": [
+          "metrics-01-prod-svc-example-org.acme.example.com."
+        ]
+      },
+      {
+        "name": "_acme-challenge.resolver-01-prod",
+        "type": "CNAME",
+        "ttl": null,
+        "values": [
+          "resolver-01-prod-svc-example-org.acme.example.com."
+        ]
+      },
+      {
+        "name": "_acme-challenge.resolver-02-prod",
+        "type": "CNAME",
+        "ttl": null,
+        "values": [
+          "resolver-02-prod-svc-example-org.acme.example.com."
+        ]
+      },
+      {
+        "name": "_acme-challenge.resolver",
+        "type": "CNAME",
+        "ttl": null,
+        "values": [
+          "resolver-svc-example-org.acme.example.com."
+        ]
+      },
+      {
+        "name": "_acme-challenge.tracker-01-staging",
+        "type": "CNAME",
+        "ttl": null,
+        "values": [
+          "tracker-01-staging-svc-example-org.acme.example.com."
+        ]
+      },
+      {
+        "name": "_acme-challenge.tracker-staging",
+        "type": "CNAME",
+        "ttl": null,
+        "values": [
+          "tracker-staging-svc-example-org.acme.example.com."
+        ]
+      },
+      {
+        "name": "_acme-challenge.wiki-01-dev",
+        "type": "CNAME",
+        "ttl": null,
+        "values": [
+          "wiki-01-dev-svc-example-org.acme.example.com."
+        ]
+      },
+      {
+        "name": "_acme-challenge.wiki-01-prod",
+        "type": "CNAME",
+        "ttl": null,
+        "values": [
+          "wiki-01-prod-svc-example-org.acme.example.com."
+        ]
+      },
+      {
+        "name": "_acme-challenge.wiki-02-prod",
+        "type": "CNAME",
+        "ttl": null,
+        "values": [
+          "wiki-02-prod-svc-example-org.acme.example.com."
+        ]
+      },
+      {
+        "name": "_acme-challenge.wiki-dev",
+        "type": "CNAME",
+        "ttl": null,
+        "values": [
+          "wiki-dev-svc-example-org.acme.example.com."
+        ]
+      },
+      {
+        "name": "_acme-challenge.wiki-next",
+        "type": "CNAME",
+        "ttl": null,
+        "values": [
+          "wiki-next-svc-example-org.acme.example.com."
+        ]
+      },
+      {
+        "name": "_acme-challenge.wiki",
+        "type": "CNAME",
+        "ttl": null,
+        "values": [
+          "wiki-svc-example-org.acme.example.com."
+        ]
+      }
+    ],
+    "stray.example.net": [
+      {
+        "name": "@",
+        "type": "NS",
+        "ttl": null,
+        "values": [
+          "ns1.example.net."
+        ]
+      }
+    ]
+  }
+}

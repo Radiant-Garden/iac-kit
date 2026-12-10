@@ -19,9 +19,23 @@ module outputs may change in any minor release; such changes are listed under
   Failed" is left for a fault of the program itself. A root's test that
   stands in for the program with a fixture of only `model` (and `form`)
   keeps working.
+- `dns-netbird-zone` leaves out every name that ends at an instance whose
+  peer has not enrolled, at any depth and from any internal zone of the
+  list. It followed CNAMEs four steps within its own zone before; the kit's
+  program now follows the chain and the module only asks whether the peer
+  has enrolled. On a list without `ends_at` (a root's own test fixture of
+  the dns module's outputs) it leaves out only the instance names, not what
+  points at them.
+- A schema finding names its places in the same order on every run.
 
 ### Added
 
+- Every record in the dns module's `records` output has `kind` (`stated`,
+  `peer` or `address`: what its value is), `peer` (for an instance name, the
+  instance whose peer it points at) and `ends_at` (the instance whose peer
+  the name finally depends on, following CNAMEs through the list in the same
+  horizon; `null` where it depends on none). The fields are added: `values`
+  and `to` keep their meaning, and a root needs no change.
 - `ci/check-frame.sh`: plans the example root with a broken catalog and a
   broken records file and checks the error OpenTofu shows.
 

@@ -87,6 +87,71 @@ run "nobody_enrolled" {
   }
 }
 
+# CNAME chains of every length, through the real program (tests/chain): the
+# program says which instance each name ends at, and the driver leaves out
+# what ends at an instance without a peer. The old driver followed three
+# steps; five, and one from another zone, are left out too.
+run "chain_list" {
+  command = apply
+
+  module {
+    source = "./tests/chain"
+  }
+}
+
+run "chain" {
+  command = plan
+
+  variables {
+    dns   = { zones = run.chain_list.zones, records = run.chain_list.records }
+    peers = { "wiki-02-prod" = { dns_label = "wiki-02-prod.peers.example.net" } }
+  }
+
+  assert {
+    condition     = jsonencode(keys(netbird_dns_record.this)) == jsonencode(["outside/CNAME", "ready/CNAME", "wiki-02-prod/CNAME", "wiki-next/CNAME"])
+    error_message = "only what ends at an enrolled peer, or at no instance, is written: ${jsonencode(keys(netbird_dns_record.this))}"
+  }
+  assert {
+    condition = jsonencode(output.pending) == jsonencode([
+      "five.svc.example.org", "four.svc.example.org", "three.svc.example.org", "two.svc.example.org", "wiki-01-prod.svc.example.org", "wiki.svc.example.org",
+    ])
+    error_message = "two, three and five steps from an instance without a peer are pending: ${jsonencode(output.pending)}"
+  }
+}
+
+run "chain_other_zone" {
+  command = plan
+
+  variables {
+    zone  = "lab.example.org"
+    dns   = { zones = run.chain_list.zones, records = run.chain_list.records }
+    peers = { "wiki-02-prod" = { dns_label = "wiki-02-prod.peers.example.net" } }
+  }
+
+  assert {
+    condition     = length(netbird_dns_record.this) == 0 && jsonencode(output.pending) == jsonencode(["far.lab.example.org"])
+    error_message = "a CNAME from another zone at a name that ends at an instance without a peer is pending: ${jsonencode(output.pending)}"
+  }
+}
+
+run "chain_enrolled" {
+  command = plan
+
+  variables {
+    zone = "lab.example.org"
+    dns  = { zones = run.chain_list.zones, records = run.chain_list.records }
+    peers = {
+      "wiki-01-prod" = { dns_label = "wiki-01-prod.peers.example.net" }
+      "wiki-02-prod" = { dns_label = "wiki-02-prod.peers.example.net" }
+    }
+  }
+
+  assert {
+    condition     = netbird_dns_record.this["far/CNAME"].content == "five.svc.example.org" && length(output.pending) == 0
+    error_message = "once the peer has enrolled, the far end of the chain is written as it is stated"
+  }
+}
+
 run "zone_not_internal" {
   command = plan
 

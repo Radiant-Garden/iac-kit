@@ -130,6 +130,7 @@ type set struct {
 	typ, ttlKey         string
 	values              *[]string
 	to                  *string
+	peer                *string // an instance name: the instance whose peer it points at
 	source, detail      string
 	node                *source.Node // the record, for its ttl, note and protect
 }
@@ -554,6 +555,7 @@ func (c *checker) derive() *Model {
 				s.detail = "routed device"
 			case sn.Target == nil:
 				s.detail = "peer " + deref(sn.Instance)
+				s.peer = sn.Instance
 			default:
 				s.detail = "alias of " + deref(sn.Instance)
 			}
@@ -609,6 +611,9 @@ func (c *checker) derive() *Model {
 			if s.to != nil && r.To == nil {
 				r.To = s.to
 			}
+			if s.peer != nil && r.Peer == nil {
+				r.Peer = s.peer
+			}
 			if !slices.Contains(sources, s.source) {
 				sources = append(sources, s.source)
 			}
@@ -634,8 +639,17 @@ func (c *checker) derive() *Model {
 		}
 		r.Source = strings.Join(sources, "+")
 		r.Detail = strings.Join(details, ", ")
+		switch {
+		case r.Peer != nil:
+			r.Kind = "peer"
+		case r.To != nil:
+			r.Kind = "address"
+		default:
+			r.Kind = "stated"
+		}
 		records[k] = r
 	}
+	endsAt(records)
 
 	// <prefix>:: is the network, not a host in it.
 	var network []rule.Item
@@ -919,4 +933,42 @@ func printableASCII(s string) bool {
 		}
 	}
 	return true
+}
+
+// endsAt follows every name to the instance whose peer it finally depends
+// on: an instance name ends at itself; a CNAME ends where the name it points
+// at ends, if that name is in the list in the same horizon. Names are
+// compared without a final dot and in lower case. A loop ends nowhere.
+func endsAt(records map[string]Record) {
+	cname := map[string]string{} // <horizon>/<fqdn> => key of its CNAME record
+	for k, r := range records {
+		if r.Type == "CNAME" {
+			cname[r.Horizon+"/"+strings.ToLower(r.FQDN)] = k
+		}
+	}
+	var follow func(k string, seen map[string]bool) *string
+	follow = func(k string, seen map[string]bool) *string {
+		if seen[k] {
+			return nil
+		}
+		seen[k] = true
+		r := records[k]
+		if r.Kind == "peer" {
+			return r.Peer
+		}
+		if r.Type != "CNAME" || r.Values == nil || len(*r.Values) != 1 {
+			return nil
+		}
+		target := strings.ToLower(strings.TrimSuffix((*r.Values)[0], "."))
+		next, ok := cname[r.Horizon+"/"+target]
+		if !ok {
+			return nil
+		}
+		return follow(next, seen)
+	}
+	for _, k := range sortedKeys(records) {
+		r := records[k]
+		r.EndsAt = follow(k, map[string]bool{})
+		records[k] = r
+	}
 }

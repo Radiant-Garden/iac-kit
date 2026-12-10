@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/Radiant-Garden/iac-kit/internal/cli"
+	"github.com/Radiant-Garden/iac-kit/internal/compare"
 )
 
 type moved struct {
@@ -126,10 +127,17 @@ func (r *run) takeover() error {
 			call = writing[0]
 		}
 		inside := call + ".hcloud_zone_rrset.this["
+		// The file's record sets against the state's, by name and type: one
+		// in the state at another address is moved, one only in the file is
+		// imported where the zone holds it and created where it does not,
+		// one only in the state is destroyed.
 		var want []string
+		wanted := map[string]bool{}
 		for _, rec := range sortedRecs(r.m) {
 			if rec.Horizon == "public" && rec.Zone == zone {
-				want = append(want, rec.Name+"/"+rec.Type)
+				k := rec.Name + "/" + rec.Type
+				want = append(want, k)
+				wanted[k] = true
 			}
 		}
 		have := map[string]string{}
@@ -148,23 +156,30 @@ func (r *run) takeover() error {
 		for _, s := range listedSets(held) {
 			inZone = append(inZone, s.name+"/"+s.typ)
 		}
+		byKey := compare.ByKey(compare.Sets(wanted, have, func(_ bool, address string) (compare.State, string) {
+			if strings.HasPrefix(address, inside) {
+				return compare.Same, ""
+			}
+			return compare.Different, "managed at another address"
+		}))
 		tz := takeoverZone{Zone: zone, Call: call, Listed: held != nil && !held.isNull(),
 			Moved: []moved{}, Done: []string{}, Import: []string{}, Create: []string{}, Destroy: []string{}}
 		for _, k := range want {
-			a, ok := have[k]
-			switch {
-			case ok && !strings.HasPrefix(a, inside):
-				tz.Moved = append(tz.Moved, moved{From: a, To: inside + jsonString(k) + "]"})
-			case ok:
+			switch byKey[k].State {
+			case compare.Different:
+				tz.Moved = append(tz.Moved, moved{From: have[k], To: inside + jsonString(k) + "]"})
+			case compare.Same:
 				tz.Done = append(tz.Done, k)
-			case slices.Contains(inZone, k):
-				tz.Import = append(tz.Import, k)
-			default:
-				tz.Create = append(tz.Create, k)
+			case compare.OnlyDeclared:
+				if slices.Contains(inZone, k) {
+					tz.Import = append(tz.Import, k)
+				} else {
+					tz.Create = append(tz.Create, k)
+				}
 			}
 		}
 		for _, k := range haveOrder {
-			if !slices.Contains(want, k) {
+			if byKey[k].State == compare.OnlyObserved {
 				tz.Destroy = append(tz.Destroy, have[k])
 			}
 		}
