@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 module outputs may change in any minor release; such changes are listed under
 **Breaking**.
 
-## [Unreleased]
+## [0.7.0] - 2026-12-10
 
 The kit's checks and derivations move out of HCL and bash into one program
 in Go, `kit`. OpenTofu starts it from the kit's own modules during a plan;
@@ -78,7 +78,8 @@ are.
 
 1. Install Go ≥ 1.27 where it plans (and in CI that plans or checks).
 2. Change `catalog = yamldecode(...)` and `records = yamldecode(...)` to
-   `file = "..."`, then `tofu init -upgrade`.
+   `file = "..."`, then `tofu init` (not `-upgrade`: it would also move
+   every other provider to its newest version).
 3. Plan: "No changes". Apply once (0 resources change), so that
    `-detailed-exitcode` is 0 again.
 4. Quote any bare value the new rule names, and fix what the other new
