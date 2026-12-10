@@ -16,6 +16,7 @@ instance resolver-02-prod
 instance tracker-01-staging
 host apps-01
 host pve-01
+--json host pve-01
 --json host apps-02
 name wiki
 name wiki-01-prod

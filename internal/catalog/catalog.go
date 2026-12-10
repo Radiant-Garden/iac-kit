@@ -914,8 +914,12 @@ func (c *checker) derive() *Model {
 	var guestInsts []platform.Instance
 	for _, i := range insts {
 		if i.guest != nil {
-			guestInsts = append(guestInsts, platform.Instance{Name: i.name, App: i.app, Fields: i.guest, Node: i.guestNode, Path: i.path, Size: apps[i.app].Size})
+			guestInsts = append(guestInsts, platform.Instance{Name: i.name, App: i.app, Fields: i.guest, Node: i.guestNode, Path: i.path})
 		}
+	}
+	guestApps := map[string]platform.App{}
+	for _, app := range appNames {
+		guestApps[app] = platform.App{Size: apps[app].Size, StartOrder: platform.ReadStartOrder(appNode(app).Get("start_order")), Path: p("apps", app)}
 	}
 	var signing []identity.Signing
 	for _, app := range appNames {
@@ -972,7 +976,7 @@ func (c *checker) derive() *Model {
 	set.Report(ruleAllNotAlone, allNotAlone...)
 	set.Report(ruleAllOnApp, allOnApp...)
 	set.Report(ruleRepeatedEntries, repeated...)
-	guests := platform.Guests(set, c.sch, guestInsts)
+	guests := platform.Guests(set, c.sch, appNames, guestApps, guestInsts)
 	signIn := identity.Registrations(set, site.Identity, signing, instNamed, aliasNamed, suffix)
 	set.Report(ruleConventionKeys, badConvKeys...)
 	desc := ""

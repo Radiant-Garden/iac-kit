@@ -439,6 +439,8 @@ instance wiki-01-prod (app wiki, env prod)
 $ kit catalog instance resolver-02-prod
 instance resolver-02-prod (app resolver, env prod)
   guest:           proxmox-lxc on pve-02, vm_id 202, ip 192.0.2.12
+  storage:         tank
+  start order:     1
   upstream:        127.0.0.1:8053
   names:
     resolver-02-prod.svc.example.org  (ACME: _acme-challenge → resolver-02-prod-svc-example-org.acme.example.com)
@@ -458,6 +460,7 @@ $ kit catalog --json instance resolver-02-prod
     "ip": "192.0.2.12",
     "node": "pve-02",
     "platform": "proxmox-lxc",
+    "storage": "tank",
     "vm_id": 202
   },
   "guest_placement": {
@@ -470,6 +473,8 @@ $ kit catalog --json instance resolver-02-prod
       "disk": 8,
       "memory": 1024
     },
+    "start_order": 1,
+    "storage": "tank",
     "vm_id": 202
   },
   "host": null,
@@ -501,8 +506,51 @@ wiki-02-prod     wiki     container sidecar  wiki:8080  wiki-02-prod.svc.example
 [exit 0]
 
 $ kit catalog host pve-01
-INSTANCE          APP       RUNS AS            UPSTREAM  NAMES
-resolver-01-prod  resolver  guest proxmox-lxc  -         resolver-01-prod.svc.example.org,resolver.svc.example.org
+INSTANCE          APP       RUNS AS                                                   UPSTREAM  NAMES
+resolver-01-prod  resolver  guest proxmox-lxc, storage module default, start order 1  -         resolver-01-prod.svc.example.org,resolver.svc.example.org
+[exit 0]
+
+$ kit catalog --json host pve-01
+[
+  {
+    "aliases": [
+      "resolver"
+    ],
+    "app": "resolver",
+    "compose_project": null,
+    "env": "prod",
+    "fqdn": "resolver-01-prod.svc.example.org",
+    "guest": {
+      "ip": "192.0.2.11",
+      "node": "pve-01",
+      "platform": "proxmox-lxc",
+      "storage": null,
+      "vm_id": 201
+    },
+    "guest_placement": {
+      "app": "resolver",
+      "ip": "192.0.2.11",
+      "node": "pve-01",
+      "platform": "proxmox-lxc",
+      "size": {
+        "cores": 1,
+        "disk": 8,
+        "memory": 1024
+      },
+      "start_order": 1,
+      "storage": null,
+      "vm_id": 201
+    },
+    "host": null,
+    "hostnames": [
+      "resolver-01-prod.svc.example.org",
+      "resolver.svc.example.org"
+    ],
+    "name": "resolver-01-prod",
+    "networks": [],
+    "upstream": null
+  }
+]
 [exit 0]
 
 $ kit catalog --json host apps-02
@@ -516,6 +564,7 @@ $ kit catalog --json host apps-02
     "env": "staging",
     "fqdn": "tracker-01-staging.svc.example.org",
     "guest": null,
+    "guest_placement": null,
     "host": "apps-02",
     "hostnames": [
       "tracker-01-staging.svc.example.org",
@@ -536,6 +585,7 @@ $ kit catalog --json host apps-02
     "env": "dev",
     "fqdn": "wiki-01-dev.svc.example.org",
     "guest": null,
+    "guest_placement": null,
     "host": "apps-02",
     "hostnames": [
       "wiki-01-dev.svc.example.org",
@@ -1112,6 +1162,8 @@ $ kit catalog json
         "disk": 8,
         "memory": 1024
       },
+      "start_order": 1,
+      "storage": null,
       "vm_id": 201
     },
     "resolver-02-prod": {
@@ -1124,6 +1176,8 @@ $ kit catalog json
         "disk": 8,
         "memory": 1024
       },
+      "start_order": 1,
+      "storage": "tank",
       "vm_id": 202
     }
   },
@@ -1155,6 +1209,7 @@ $ kit catalog json
         "ip": "192.0.2.11",
         "node": "pve-01",
         "platform": "proxmox-lxc",
+        "storage": null,
         "vm_id": 201
       },
       "host": null,
@@ -1176,6 +1231,7 @@ $ kit catalog json
         "ip": "192.0.2.12",
         "node": "pve-02",
         "platform": "proxmox-lxc",
+        "storage": "tank",
         "vm_id": 202
       },
       "host": null,

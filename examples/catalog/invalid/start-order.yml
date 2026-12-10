@@ -1,0 +1,13 @@
+# A start order is where a guest starts after its node reboots; an app on a
+# shared host has no guest it could apply to.
+# expect-error: start_order applies to an app with at least one guest: wiki
+schema: 1
+site:
+  domains: { services: svc.example.org }
+  environments: [prod]
+apps:
+  wiki:
+    access: { user: { ports: [tcp/443] } }
+    start_order: 1
+    instances:
+      wiki-01-prod: { host: apps-01 }

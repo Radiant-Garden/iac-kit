@@ -263,6 +263,11 @@ func (q *catalogQuery) run() error {
 			fmt.Fprintf(cli.Stdout, "  host:            %s\n", *i.Host)
 		} else if i.Guest != nil {
 			fmt.Fprintf(cli.Stdout, "  guest:           %s on %s, vm_id %s, ip %s\n", cli.Deref(i.Guest.Platform, "null"), cli.Deref(i.Guest.Node, "null"), numText(i.Guest.VMID), cli.Deref(i.Guest.IP, "null"))
+			if g, ok := m.Guests[a]; ok {
+				storage, order := placement(g)
+				fmt.Fprintln(cli.Stdout, "  storage:         "+storage)
+				fmt.Fprintln(cli.Stdout, "  start order:     "+order)
+			}
 		}
 		fmt.Fprintln(cli.Stdout, "  upstream:        "+cli.Deref(i.Upstream, "none (NetBird only, no Caddy)"))
 		if i.Host != nil {
@@ -296,7 +301,17 @@ func (q *catalogQuery) run() error {
 			return q.notFound("host")
 		}
 		if q.o.JSON {
-			cli.PrintJSON(insts)
+			out := make([]any, len(insts))
+			for n, i := range insts {
+				o := cli.Plain(i).(map[string]any)
+				if g, ok := m.Guests[i.Name]; ok {
+					o["guest_placement"] = g
+				} else {
+					o["guest_placement"] = nil
+				}
+				out[n] = o
+			}
+			cli.PrintJSON(out)
 			return nil
 		}
 		var rows [][]string
@@ -304,6 +319,10 @@ func (q *catalogQuery) run() error {
 			runs := "container sidecar"
 			if i.Host == nil {
 				runs = "guest " + cli.Deref(i.Guest.Platform, "null")
+				if g, ok := m.Guests[i.Name]; ok {
+					storage, order := placement(g)
+					runs += ", storage " + storage + ", start order " + order
+				}
 			}
 			rows = append(rows, []string{i.Name, i.App, runs, cli.Deref(i.Upstream, "-"), strings.Join(i.Hostnames, ",")})
 		}
@@ -476,6 +495,20 @@ func runsOn(i catalog.Instance, guestPrefix string) string {
 		return guestPrefix + cli.Deref(i.Guest.Node, "null")
 	}
 	return "null"
+}
+
+// placement is what a guest is made with besides its address: the storage
+// its disk lies on and where it starts after its node reboots.
+func placement(g catalog.Guest) (storage, order string) {
+	return cli.Deref(g.Storage, "module default"), cli.Deref(numStr(g.StartOrder), "none")
+}
+
+func numStr(f *float64) *string {
+	if f == nil {
+		return nil
+	}
+	s := numText(f)
+	return &s
 }
 
 func numText(f *float64) string {

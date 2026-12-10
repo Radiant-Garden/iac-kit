@@ -258,6 +258,11 @@
             }
           }
         },
+        "start_order": {
+          "description": "Where the app's guests start after a node reboots: lower first. Only for an app with guests.",
+          "type": "integer",
+          "minimum": 1
+        },
         "sign_in": {
           "$ref": "#/$defs/sign_in"
         },
@@ -408,6 +413,11 @@
         },
         "ip": {
           "$ref": "#/$defs/ipv4"
+        },
+        "storage": {
+          "description": "The datastore the guest's disk lies on, in Proxmox's form of a storage ID. Default: the platform module's.",
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9._-]*[A-Za-z0-9]$"
         }
       }
     },
