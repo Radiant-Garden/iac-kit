@@ -20,7 +20,7 @@ permissions:
 env:
   # Yours: the kit's tag, the same as in the module sources of your root
   # (v0.7.0 or later: the first with the program).
-  KIT_VERSION: v0.8.0
+  KIT_VERSION: v0.8.1
   # Yours: where the two files are, from the top of the repository.
   CATALOG: catalog.yml
   RECORDS: dns/records.yml
