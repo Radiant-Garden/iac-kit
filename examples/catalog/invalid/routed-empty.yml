@@ -1,6 +1,4 @@
-# expect-output: routed
 # expect-error: a routed network needs at least one router and one resource: routed.office.routers
-# schema: invalid
 schema: 1
 site:
   domains: { services: svc.example.org }

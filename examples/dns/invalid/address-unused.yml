@@ -1,6 +1,4 @@
-# expect-output: addresses
 # expect-error: a declared address must be used by a record: office
-# schema: valid
 schema: 1
 addresses:
   office: { a: 203.0.113.10 }

@@ -1,0 +1,9 @@
+# expect-error: a TXT value is printable ASCII (the driver splits it into strings of 255 characters, which must be 255 bytes too): public.example.org.records.@.txt: "site-verification=café"
+schema: 1
+public:
+  example.org:
+    records:
+      "@":
+        txt: ["site-verification=café"]
+  svc.example.org: {}
+  acme.example.com: { mail: none }

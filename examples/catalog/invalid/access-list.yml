@@ -1,6 +1,4 @@
-# expect-output: policies
 # expect-error: access must be a map of roles, each with its ports (catalog 0.1.0 listed groups there): apps.wiki.access
-# schema: invalid
 schema: 1
 site:
   domains: { services: svc.example.org }

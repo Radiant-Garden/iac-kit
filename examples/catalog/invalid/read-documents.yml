@@ -1,0 +1,12 @@
+# expect-error: a file holds one YAML document (nothing after a second ---): a second document at line 11
+schema: 1
+site:
+  domains: { services: svc.example.org }
+  environments: [prod]
+apps:
+  wiki:
+    access: { user: { ports: [tcp/443] } }
+    instances:
+      wiki-01-prod: { host: apps-01 }
+---
+apps: { wiki: { instances: { wiki-01-prod: { host: apps-02 } } } }

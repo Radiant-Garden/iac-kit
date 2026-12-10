@@ -23,7 +23,7 @@ A full root with three zones in two projects:
   with that project's provider (`providers = { hcloud = hcloud.acme }`).
 - **What stands in the list is written; what does not is removed** from what
   this call manages. A record somebody makes by hand in the zone is not
-  touched and not seen: that is what `bin/dns audit` is for.
+  touched and not seen: that is what `kit dns audit` is for.
 
 ## What it writes
 
@@ -108,11 +108,11 @@ import {
 }
 ```
 
-`bin/dns takeover` writes both for you, from what the state manages today
+`kit dns takeover` writes both for you, from what the state manages today
 and what the zones hold:
 
 ```sh
-tofu show -json | bin/dns takeover --state - --call example.org=dns_public listing.json
+tofu show -json | kit dns takeover --state - --call example.org=dns_public listing.json
 ```
 
 It prints one `moved` block per record set of the state that the file
@@ -125,7 +125,7 @@ state, and as comments what the apply would create and what it would destroy.
 - **The state holds secrets in plain text.** Pipe it in as above, so that it
   is never a file. Only its record sets are read.
 
-Check with `bin/dns audit` before and after: no difference before means the
+Check with `kit dns audit` before and after: no difference before means the
 file states the zone as it is, and then the plan has nothing to change in a
 record's value or TTL.
 
@@ -176,12 +176,12 @@ With provider version 1.70.2, in a zone made for it:
 
 And in use: the three public zones of a repository were taken over with this
 module, 32 record sets moved and 6 imported, with nothing to add, change or
-destroy, and `bin/dns audit` without a difference before and after.
+destroy, and `kit dns audit` without a difference before and after.
 
 ## Limits
 
 - A record set this call wrote and that is then changed by hand shows up in
-  the next plan. One made by hand shows up only in `bin/dns audit`.
+  the next plan. One made by hand shows up only in `kit dns audit`.
 - Public zones only. Internal names are written by the driver of
   `site.dns.provider`, for a NetBird zone
   [`dns-netbird-zone`](../dns-netbird-zone/README.md).

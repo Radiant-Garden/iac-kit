@@ -1,5 +1,5 @@
-# A records file that breaks no rule and is still full of what `bin/dns lint`
-# warns about. Used by ci/check-dns.sh; next to the example catalog.
+# A records file that breaks no rule and is still full of what `kit dns lint`
+# warns about. Used by the tests of kit dns; next to the example catalog.
 schema: 1
 public:
   example.org:

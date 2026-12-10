@@ -11,8 +11,8 @@ variable "catalog_file" {
 }
 
 module "catalog" {
-  source  = "../../tofu/modules/catalog"
-  catalog = yamldecode(file("${path.module}/${var.catalog_file}"))
+  source = "../../tofu/modules/catalog"
+  file   = "${path.module}/${var.catalog_file}"
 }
 
 output "catalog" {

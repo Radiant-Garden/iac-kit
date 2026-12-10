@@ -1,6 +1,4 @@
-# expect-output: instances
 # expect-error: compose_project and networks apply to host instances only: resolver-01-prod
-# schema: valid
 schema: 1
 site:
   domains: { services: svc.example.org }

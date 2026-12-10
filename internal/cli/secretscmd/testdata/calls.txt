@@ -1,0 +1,25 @@
+check
+--json check
+files
+--json files
+list
+--json list
+show backup_s3
+show backup_s3_secret_key
+--json show SYNC_NETBIRD_TOKEN
+show nope
+due
+due 200
+--json due 200
+person alex
+--json person alex
+person nope
+ics 14
+--also also.json check
+--also also.json list
+--also also.json show netbird_setup_key
+--also also.json due 100
+--also also.json audit listings/netbird.json listings/registry.json
+--also also.json --json audit listings/netbird.json
+audit
+json

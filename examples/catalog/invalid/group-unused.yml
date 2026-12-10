@@ -1,6 +1,4 @@
-# expect-output: groups
 # expect-error: a declared group must be named by a role or by site.dns.distribution_groups: staff
-# schema: valid
 schema: 1
 site:
   domains: { services: svc.example.org }

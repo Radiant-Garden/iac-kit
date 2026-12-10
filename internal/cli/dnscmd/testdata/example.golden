@@ -1,0 +1,1685 @@
+$ kit dns check
+ok: 4 zones, 46 records (25 from the catalog, 17 from the file, 4 from mail: none)
+[exit 0]
+
+$ kit dns --json check
+{
+  "catalog": 25,
+  "file": 17,
+  "mail": 4,
+  "records": 46,
+  "valid": true,
+  "zones": 4
+}
+[exit 0]
+
+$ kit dns zones
+ZONE              WHERE     RECORDS  NOTE
+acme.example.com  public    4        mail: none
+example.org       public    12
+svc.example.org   public    12
+svc.example.org   internal  18       written by netbird-zone
+[exit 0]
+
+$ kit dns --json zones
+{
+  "internal": {
+    "svc.example.org": {
+      "catalog": true,
+      "provider": "netbird-zone"
+    }
+  },
+  "public": {
+    "acme.example.com": {
+      "mail": "none"
+    },
+    "example.org": {
+      "mail": null
+    },
+    "svc.example.org": {
+      "mail": null
+    }
+  }
+}
+[exit 0]
+
+$ kit dns list
+ZONE              WHERE     NAME                                TYPE   VALUE                                                           STATED IN  NOTE
+svc.example.org   internal  docs                                CNAME  wiki.svc.example.org                                            records    -
+svc.example.org   internal  files                               CNAME  nas.svc.example.org                                             records    -
+svc.example.org   internal  metrics-01-prod                     CNAME  → peer metrics-01-prod                                          catalog    -
+svc.example.org   internal  nas                                 A      192.0.2.60                                                      records    -
+svc.example.org   internal  nas                                 AAAA   2001:db8::60                                                    records    -
+svc.example.org   internal  printer                             A      192.0.2.50                                                      catalog    -
+svc.example.org   internal  resolver-01-prod                    CNAME  → peer resolver-01-prod                                         catalog    -
+svc.example.org   internal  resolver-02-prod                    CNAME  → peer resolver-02-prod                                         catalog    -
+svc.example.org   internal  resolver                            CNAME  resolver-01-prod.svc.example.org                                catalog    -
+svc.example.org   internal  scanner                             A      192.0.2.61                                                      records    Scanner on the second floor
+svc.example.org   internal  tracker-01-staging                  CNAME  → peer tracker-01-staging                                       catalog    -
+svc.example.org   internal  tracker-staging                     CNAME  tracker-01-staging.svc.example.org                              catalog    -
+svc.example.org   internal  wiki-01-dev                         CNAME  → peer wiki-01-dev                                              catalog    -
+svc.example.org   internal  wiki-01-prod                        CNAME  → peer wiki-01-prod                                             catalog    -
+svc.example.org   internal  wiki-02-prod                        CNAME  → peer wiki-02-prod                                             catalog    -
+svc.example.org   internal  wiki-dev                            CNAME  wiki-01-dev.svc.example.org                                     catalog    -
+svc.example.org   internal  wiki-next                           CNAME  wiki-02-prod.svc.example.org                                    catalog    -
+svc.example.org   internal  wiki                                CNAME  wiki-01-prod.svc.example.org                                    catalog    -
+acme.example.com  public    *._domainkey                        TXT    v=DKIM1; p=                                                     mail       -
+acme.example.com  public    @                                   MX     0 .                                                             mail       -
+acme.example.com  public    @                                   TXT    v=spf1 -all                                                     mail       -
+acme.example.com  public    _dmarc                              TXT    v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s                  mail       -
+example.org       public    @                                   A      → address web (from Tofu)                                       records    -
+example.org       public    @                                   AAAA   → address web (from Tofu)                                       records    -
+example.org       public    @                                   CAA    0 issue "ca.example.net"                                        records    -
+example.org       public    @                                   MX     0 example-org.mail.example.net                                  records    -
+example.org       public    @                                   TXT    v=spf1 include:spf.example.net -all | site-verification=4f1c2a  records    -
+example.org       public    _dmarc                              TXT    v=DMARC1; p=quarantine; rua=mailto:dmarc@example.org            records    -
+example.org       public    _sip._tcp                           SRV    10 5 5060 sip.example.net.                                      records    -
+example.org       public    autodiscover                        CNAME  autodiscover.example.net                                        records    -
+example.org       public    selector1._domainkey                CNAME  selector1-example-org._domainkey.example.net                    records    -
+example.org       public    vpn                                 A      203.0.113.10                                                    records    VPN gateway in the office, asked for by the network team
+example.org       public    www                                 A      → address web (from Tofu)                                       records    -
+example.org       public    www                                 AAAA   → address web (from Tofu)                                       records    -
+svc.example.org   public    _acme-challenge.metrics-01-prod     CNAME  metrics-01-prod-svc-example-org.acme.example.com                catalog    -
+svc.example.org   public    _acme-challenge.resolver-01-prod    CNAME  resolver-01-prod-svc-example-org.acme.example.com               catalog    -
+svc.example.org   public    _acme-challenge.resolver-02-prod    CNAME  resolver-02-prod-svc-example-org.acme.example.com               catalog    -
+svc.example.org   public    _acme-challenge.resolver            CNAME  resolver-svc-example-org.acme.example.com                       catalog    -
+svc.example.org   public    _acme-challenge.tracker-01-staging  CNAME  tracker-01-staging-svc-example-org.acme.example.com             catalog    -
+svc.example.org   public    _acme-challenge.tracker-staging     CNAME  tracker-staging-svc-example-org.acme.example.com                catalog    -
+svc.example.org   public    _acme-challenge.wiki-01-dev         CNAME  wiki-01-dev-svc-example-org.acme.example.com                    catalog    -
+svc.example.org   public    _acme-challenge.wiki-01-prod        CNAME  wiki-01-prod-svc-example-org.acme.example.com                   catalog    -
+svc.example.org   public    _acme-challenge.wiki-02-prod        CNAME  wiki-02-prod-svc-example-org.acme.example.com                   catalog    -
+svc.example.org   public    _acme-challenge.wiki-dev            CNAME  wiki-dev-svc-example-org.acme.example.com                       catalog    -
+svc.example.org   public    _acme-challenge.wiki-next           CNAME  wiki-next-svc-example-org.acme.example.com                      catalog    -
+svc.example.org   public    _acme-challenge.wiki                CNAME  wiki-svc-example-org.acme.example.com                           catalog    -
+[exit 0]
+
+$ kit dns list example.org
+ZONE         WHERE   NAME                  TYPE   VALUE                                                           STATED IN  NOTE
+example.org  public  @                     A      → address web (from Tofu)                                       records    -
+example.org  public  @                     AAAA   → address web (from Tofu)                                       records    -
+example.org  public  @                     CAA    0 issue "ca.example.net"                                        records    -
+example.org  public  @                     MX     0 example-org.mail.example.net                                  records    -
+example.org  public  @                     TXT    v=spf1 include:spf.example.net -all | site-verification=4f1c2a  records    -
+example.org  public  _dmarc                TXT    v=DMARC1; p=quarantine; rua=mailto:dmarc@example.org            records    -
+example.org  public  _sip._tcp             SRV    10 5 5060 sip.example.net.                                      records    -
+example.org  public  autodiscover          CNAME  autodiscover.example.net                                        records    -
+example.org  public  selector1._domainkey  CNAME  selector1-example-org._domainkey.example.net                    records    -
+example.org  public  vpn                   A      203.0.113.10                                                    records    VPN gateway in the office, asked for by the network team
+example.org  public  www                   A      → address web (from Tofu)                                       records    -
+example.org  public  www                   AAAA   → address web (from Tofu)                                       records    -
+[exit 0]
+
+$ kit dns list svc.example.org
+ZONE             WHERE     NAME                                TYPE   VALUE                                                STATED IN  NOTE
+svc.example.org  internal  docs                                CNAME  wiki.svc.example.org                                 records    -
+svc.example.org  internal  files                               CNAME  nas.svc.example.org                                  records    -
+svc.example.org  internal  metrics-01-prod                     CNAME  → peer metrics-01-prod                               catalog    -
+svc.example.org  internal  nas                                 A      192.0.2.60                                           records    -
+svc.example.org  internal  nas                                 AAAA   2001:db8::60                                         records    -
+svc.example.org  internal  printer                             A      192.0.2.50                                           catalog    -
+svc.example.org  internal  resolver-01-prod                    CNAME  → peer resolver-01-prod                              catalog    -
+svc.example.org  internal  resolver-02-prod                    CNAME  → peer resolver-02-prod                              catalog    -
+svc.example.org  internal  resolver                            CNAME  resolver-01-prod.svc.example.org                     catalog    -
+svc.example.org  internal  scanner                             A      192.0.2.61                                           records    Scanner on the second floor
+svc.example.org  internal  tracker-01-staging                  CNAME  → peer tracker-01-staging                            catalog    -
+svc.example.org  internal  tracker-staging                     CNAME  tracker-01-staging.svc.example.org                   catalog    -
+svc.example.org  internal  wiki-01-dev                         CNAME  → peer wiki-01-dev                                   catalog    -
+svc.example.org  internal  wiki-01-prod                        CNAME  → peer wiki-01-prod                                  catalog    -
+svc.example.org  internal  wiki-02-prod                        CNAME  → peer wiki-02-prod                                  catalog    -
+svc.example.org  internal  wiki-dev                            CNAME  wiki-01-dev.svc.example.org                          catalog    -
+svc.example.org  internal  wiki-next                           CNAME  wiki-02-prod.svc.example.org                         catalog    -
+svc.example.org  internal  wiki                                CNAME  wiki-01-prod.svc.example.org                         catalog    -
+svc.example.org  public    _acme-challenge.metrics-01-prod     CNAME  metrics-01-prod-svc-example-org.acme.example.com     catalog    -
+svc.example.org  public    _acme-challenge.resolver-01-prod    CNAME  resolver-01-prod-svc-example-org.acme.example.com    catalog    -
+svc.example.org  public    _acme-challenge.resolver-02-prod    CNAME  resolver-02-prod-svc-example-org.acme.example.com    catalog    -
+svc.example.org  public    _acme-challenge.resolver            CNAME  resolver-svc-example-org.acme.example.com            catalog    -
+svc.example.org  public    _acme-challenge.tracker-01-staging  CNAME  tracker-01-staging-svc-example-org.acme.example.com  catalog    -
+svc.example.org  public    _acme-challenge.tracker-staging     CNAME  tracker-staging-svc-example-org.acme.example.com     catalog    -
+svc.example.org  public    _acme-challenge.wiki-01-dev         CNAME  wiki-01-dev-svc-example-org.acme.example.com         catalog    -
+svc.example.org  public    _acme-challenge.wiki-01-prod        CNAME  wiki-01-prod-svc-example-org.acme.example.com        catalog    -
+svc.example.org  public    _acme-challenge.wiki-02-prod        CNAME  wiki-02-prod-svc-example-org.acme.example.com        catalog    -
+svc.example.org  public    _acme-challenge.wiki-dev            CNAME  wiki-dev-svc-example-org.acme.example.com            catalog    -
+svc.example.org  public    _acme-challenge.wiki-next           CNAME  wiki-next-svc-example-org.acme.example.com           catalog    -
+svc.example.org  public    _acme-challenge.wiki                CNAME  wiki-svc-example-org.acme.example.com                catalog    -
+[exit 0]
+
+$ kit dns list acme.example.com
+ZONE              WHERE   NAME          TYPE  VALUE                                           STATED IN  NOTE
+acme.example.com  public  *._domainkey  TXT   v=DKIM1; p=                                     mail       -
+acme.example.com  public  @             MX    0 .                                             mail       -
+acme.example.com  public  @             TXT   v=spf1 -all                                     mail       -
+acme.example.com  public  _dmarc        TXT   v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s  mail       -
+[exit 0]
+
+$ kit dns --json list acme.example.com
+[
+  {
+    "detail": "no mail",
+    "fqdn": "*._domainkey.acme.example.com",
+    "horizon": "public",
+    "name": "*._domainkey",
+    "note": null,
+    "protect": false,
+    "source": "mail",
+    "to": null,
+    "ttl": null,
+    "type": "TXT",
+    "values": [
+      "v=DKIM1; p="
+    ],
+    "zone": "acme.example.com"
+  },
+  {
+    "detail": "no mail",
+    "fqdn": "acme.example.com",
+    "horizon": "public",
+    "name": "@",
+    "note": null,
+    "protect": false,
+    "source": "mail",
+    "to": null,
+    "ttl": null,
+    "type": "MX",
+    "values": [
+      "0 ."
+    ],
+    "zone": "acme.example.com"
+  },
+  {
+    "detail": "no mail",
+    "fqdn": "acme.example.com",
+    "horizon": "public",
+    "name": "@",
+    "note": null,
+    "protect": false,
+    "source": "mail",
+    "to": null,
+    "ttl": null,
+    "type": "TXT",
+    "values": [
+      "v=spf1 -all"
+    ],
+    "zone": "acme.example.com"
+  },
+  {
+    "detail": "no mail",
+    "fqdn": "_dmarc.acme.example.com",
+    "horizon": "public",
+    "name": "_dmarc",
+    "note": null,
+    "protect": false,
+    "source": "mail",
+    "to": null,
+    "ttl": null,
+    "type": "TXT",
+    "values": [
+      "v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s"
+    ],
+    "zone": "acme.example.com"
+  }
+]
+[exit 0]
+
+$ kit dns list nope.example.org
+dns list: no zone "nope.example.org" in dns/records.yml or catalog/catalog.yml
+[exit 1]
+
+$ kit dns show printer
+printer.svc.example.org
+  internal  A  192.0.2.50  [catalog: routed device]
+[exit 0]
+
+$ kit dns show scanner
+scanner.svc.example.org
+  internal  A  192.0.2.61  [records]
+  note: Scanner on the second floor
+[exit 0]
+
+$ kit dns show example.org
+example.org
+  public  A  → address web (from Tofu)  [records: address web]  protected
+  public  AAAA  → address web (from Tofu)  [records: address web]  protected
+  public  CAA  0 issue "ca.example.net"  [records]  protected
+  public  MX  0 example-org.mail.example.net  [records]  protected
+  public  TXT  v=spf1 include:spf.example.net -all | site-verification=4f1c2a  (ttl 3600)  [records]  protected
+[exit 0]
+
+$ kit dns show _dmarc.example.org
+_dmarc.example.org
+  public  TXT  v=DMARC1; p=quarantine; rua=mailto:dmarc@example.org  [records]
+[exit 0]
+
+$ kit dns show files
+files.svc.example.org
+  internal  CNAME  nas.svc.example.org  [records]
+[exit 0]
+
+$ kit dns show *._domainkey.acme.example.com
+*._domainkey.acme.example.com
+  public  TXT  v=DKIM1; p=  [mail: no mail]
+[exit 0]
+
+$ kit dns --json show scanner
+[
+  {
+    "detail": "",
+    "fqdn": "scanner.svc.example.org",
+    "horizon": "internal",
+    "name": "scanner",
+    "note": "Scanner on the second floor",
+    "protect": false,
+    "source": "records",
+    "to": null,
+    "ttl": null,
+    "type": "A",
+    "values": [
+      "192.0.2.61"
+    ],
+    "zone": "svc.example.org"
+  }
+]
+[exit 0]
+
+$ kit dns show nope
+dns show: no name "nope" in dns/records.yml or catalog/catalog.yml
+[exit 1]
+
+$ kit dns show
+dns show: needs an argument
+[exit 2]
+
+$ kit dns --addresses dns/addresses.json show www.example.org
+www.example.org
+  public  A  203.0.113.5  [records: address web]
+  public  AAAA  2001:db8::5  [records: address web]
+[exit 0]
+
+$ kit dns --addresses dns/addresses.json check
+ok: 4 zones, 46 records (25 from the catalog, 17 from the file, 4 from mail: none)
+[exit 0]
+
+$ kit dns audit dns/listings/public.json
+ZONE                      NAME                  TYPE  STATE       NOTE
+internal/svc.example.org  -                     -     no listing  not compared
+public/acme.example.com   wiki-svc-example-org  TXT   acme token  at a challenge target of the catalog; an ACME client writes and removes it
+audit: 28 records match (4 by name and type only), 0 differences, 1 zones without a listing, 1 ACME tokens left alone
+[exit 0]
+
+$ kit dns --addresses dns/addresses.json audit dns/listings/public.json
+ZONE                      NAME                  TYPE  STATE       NOTE
+internal/svc.example.org  -                     -     no listing  not compared
+public/acme.example.com   wiki-svc-example-org  TXT   acme token  at a challenge target of the catalog; an ACME client writes and removes it
+audit: 28 records match, 0 differences, 1 zones without a listing, 1 ACME tokens left alone
+[exit 0]
+
+$ kit dns --json audit dns/listings/public.json
+[
+  {
+    "name": "",
+    "note": "not compared",
+    "state": "no listing",
+    "type": "",
+    "zone": "internal/svc.example.org"
+  },
+  {
+    "name": "*._domainkey",
+    "note": "",
+    "state": "ok",
+    "type": "TXT",
+    "zone": "public/acme.example.com"
+  },
+  {
+    "name": "@",
+    "note": "",
+    "state": "ok",
+    "type": "MX",
+    "zone": "public/acme.example.com"
+  },
+  {
+    "name": "@",
+    "note": "",
+    "state": "ok",
+    "type": "TXT",
+    "zone": "public/acme.example.com"
+  },
+  {
+    "name": "_dmarc",
+    "note": "",
+    "state": "ok",
+    "type": "TXT",
+    "zone": "public/acme.example.com"
+  },
+  {
+    "name": "wiki-svc-example-org",
+    "note": "at a challenge target of the catalog; an ACME client writes and removes it",
+    "state": "acme token",
+    "type": "TXT",
+    "zone": "public/acme.example.com"
+  },
+  {
+    "name": "@",
+    "note": "value not compared: address web from Tofu",
+    "state": "ok",
+    "type": "A",
+    "zone": "public/example.org"
+  },
+  {
+    "name": "@",
+    "note": "value not compared: address web from Tofu",
+    "state": "ok",
+    "type": "AAAA",
+    "zone": "public/example.org"
+  },
+  {
+    "name": "@",
+    "note": "",
+    "state": "ok",
+    "type": "CAA",
+    "zone": "public/example.org"
+  },
+  {
+    "name": "@",
+    "note": "",
+    "state": "ok",
+    "type": "MX",
+    "zone": "public/example.org"
+  },
+  {
+    "name": "@",
+    "note": "",
+    "state": "ok",
+    "type": "TXT",
+    "zone": "public/example.org"
+  },
+  {
+    "name": "_dmarc",
+    "note": "",
+    "state": "ok",
+    "type": "TXT",
+    "zone": "public/example.org"
+  },
+  {
+    "name": "_sip._tcp",
+    "note": "",
+    "state": "ok",
+    "type": "SRV",
+    "zone": "public/example.org"
+  },
+  {
+    "name": "autodiscover",
+    "note": "",
+    "state": "ok",
+    "type": "CNAME",
+    "zone": "public/example.org"
+  },
+  {
+    "name": "selector1._domainkey",
+    "note": "",
+    "state": "ok",
+    "type": "CNAME",
+    "zone": "public/example.org"
+  },
+  {
+    "name": "vpn",
+    "note": "",
+    "state": "ok",
+    "type": "A",
+    "zone": "public/example.org"
+  },
+  {
+    "name": "www",
+    "note": "value not compared: address web from Tofu",
+    "state": "ok",
+    "type": "A",
+    "zone": "public/example.org"
+  },
+  {
+    "name": "www",
+    "note": "value not compared: address web from Tofu",
+    "state": "ok",
+    "type": "AAAA",
+    "zone": "public/example.org"
+  },
+  {
+    "name": "_acme-challenge.metrics-01-prod",
+    "note": "",
+    "state": "ok",
+    "type": "CNAME",
+    "zone": "public/svc.example.org"
+  },
+  {
+    "name": "_acme-challenge.resolver-01-prod",
+    "note": "",
+    "state": "ok",
+    "type": "CNAME",
+    "zone": "public/svc.example.org"
+  },
+  {
+    "name": "_acme-challenge.resolver-02-prod",
+    "note": "",
+    "state": "ok",
+    "type": "CNAME",
+    "zone": "public/svc.example.org"
+  },
+  {
+    "name": "_acme-challenge.resolver",
+    "note": "",
+    "state": "ok",
+    "type": "CNAME",
+    "zone": "public/svc.example.org"
+  },
+  {
+    "name": "_acme-challenge.tracker-01-staging",
+    "note": "",
+    "state": "ok",
+    "type": "CNAME",
+    "zone": "public/svc.example.org"
+  },
+  {
+    "name": "_acme-challenge.tracker-staging",
+    "note": "",
+    "state": "ok",
+    "type": "CNAME",
+    "zone": "public/svc.example.org"
+  },
+  {
+    "name": "_acme-challenge.wiki-01-dev",
+    "note": "",
+    "state": "ok",
+    "type": "CNAME",
+    "zone": "public/svc.example.org"
+  },
+  {
+    "name": "_acme-challenge.wiki-01-prod",
+    "note": "",
+    "state": "ok",
+    "type": "CNAME",
+    "zone": "public/svc.example.org"
+  },
+  {
+    "name": "_acme-challenge.wiki-02-prod",
+    "note": "",
+    "state": "ok",
+    "type": "CNAME",
+    "zone": "public/svc.example.org"
+  },
+  {
+    "name": "_acme-challenge.wiki-dev",
+    "note": "",
+    "state": "ok",
+    "type": "CNAME",
+    "zone": "public/svc.example.org"
+  },
+  {
+    "name": "_acme-challenge.wiki-next",
+    "note": "",
+    "state": "ok",
+    "type": "CNAME",
+    "zone": "public/svc.example.org"
+  },
+  {
+    "name": "_acme-challenge.wiki",
+    "note": "",
+    "state": "ok",
+    "type": "CNAME",
+    "zone": "public/svc.example.org"
+  }
+]
+[exit 0]
+
+$ kit dns audit
+dns audit: needs at least one listing
+[exit 2]
+
+$ kit dns lint
+ZONE  NAME  TYPE  LEVEL  WHAT
+lint: 0 warnings
+[exit 0]
+
+$ kit dns -f dns/lint/records.yml lint
+ZONE                NAME    TYPE   LEVEL    WHAT
+public/example.com  @       MX     warning  points at mail.example.com, which has no address of its own
+public/example.com  @       TXT    warning  the SPF record ends in ~all: mail from others is marked, not refused
+public/example.com  _dmarc  TXT    warning  DMARC reports go to example.net, which is no zone of this file: check the spelling (kit dns probe asks whether it exists)
+public/example.com  _dmarc  TXT    warning  a TTL of 60 seconds on a mail record
+public/example.org  @       A      warning  a private address in a public zone: 100.64.0.5
+public/example.org  @       MX     warning  the zone takes mail but has no DMARC record
+public/example.org  @       MX     warning  points at mail.example.org, which has no record in this file
+public/example.org  @       TXT    warning  the SPF record ends in ?all: anyone may send as this domain
+public/example.org  shop    CNAME  warning  points at store.example.org, which has no record in this file
+public/example.org  @       CAA    hint     the zone has web names and no CAA record: any certificate authority may issue for it. State the ones in use, e.g. caa: [0 issue "<their domain>"]
+lint: 9 warnings, 1 hints
+[exit 0]
+
+$ kit dns -f dns/lint/records.yml --json lint
+[
+  {
+    "level": "warning",
+    "name": "@",
+    "type": "MX",
+    "warning": "points at mail.example.com, which has no address of its own",
+    "zone": "public/example.com"
+  },
+  {
+    "level": "warning",
+    "name": "@",
+    "type": "TXT",
+    "warning": "the SPF record ends in ~all: mail from others is marked, not refused",
+    "zone": "public/example.com"
+  },
+  {
+    "level": "warning",
+    "name": "_dmarc",
+    "type": "TXT",
+    "warning": "DMARC reports go to example.net, which is no zone of this file: check the spelling (kit dns probe asks whether it exists)",
+    "zone": "public/example.com"
+  },
+  {
+    "level": "warning",
+    "name": "_dmarc",
+    "type": "TXT",
+    "warning": "a TTL of 60 seconds on a mail record",
+    "zone": "public/example.com"
+  },
+  {
+    "level": "warning",
+    "name": "@",
+    "type": "A",
+    "warning": "a private address in a public zone: 100.64.0.5",
+    "zone": "public/example.org"
+  },
+  {
+    "level": "warning",
+    "name": "@",
+    "type": "MX",
+    "warning": "the zone takes mail but has no DMARC record",
+    "zone": "public/example.org"
+  },
+  {
+    "level": "warning",
+    "name": "@",
+    "type": "MX",
+    "warning": "points at mail.example.org, which has no record in this file",
+    "zone": "public/example.org"
+  },
+  {
+    "level": "warning",
+    "name": "@",
+    "type": "TXT",
+    "warning": "the SPF record ends in ?all: anyone may send as this domain",
+    "zone": "public/example.org"
+  },
+  {
+    "level": "warning",
+    "name": "shop",
+    "type": "CNAME",
+    "warning": "points at store.example.org, which has no record in this file",
+    "zone": "public/example.org"
+  },
+  {
+    "level": "hint",
+    "name": "@",
+    "type": "CAA",
+    "warning": "the zone has web names and no CAA record: any certificate authority may issue for it. State the ones in use, e.g. caa: [0 issue \"<their domain>\"]",
+    "zone": "public/example.org"
+  }
+]
+[exit 0]
+
+$ kit dns takeover --state dns/takeover/state.json --call example.org=dns_public dns/listings/public.json
+# acme.example.com: module.dns_acme_example_com
+import {
+  for_each = toset(["*._domainkey/TXT","@/MX","@/TXT","_dmarc/TXT"])
+  to       = module.dns_acme_example_com.hcloud_zone_rrset.this[each.key]
+  id       = module.dns_acme_example_com.import_ids[each.key]
+}
+
+# example.org: module.dns_public
+moved {
+  from = hcloud_zone_rrset.apex_txt
+  to   = module.dns_public.hcloud_zone_rrset.this["@/TXT"]
+}
+moved {
+  from = hcloud_zone_rrset.www_a
+  to   = module.dns_public.hcloud_zone_rrset.this["www/A"]
+}
+moved {
+  from = hcloud_zone_rrset.www_aaaa
+  to   = module.dns_public.hcloud_zone_rrset.this["www/AAAA"]
+}
+import {
+  for_each = toset(["@/A","@/AAAA","@/CAA","@/MX","_dmarc/TXT","_sip._tcp/SRV","autodiscover/CNAME","selector1._domainkey/CNAME"])
+  to       = module.dns_public.hcloud_zone_rrset.this[each.key]
+  id       = module.dns_public.import_ids[each.key]
+}
+# already in the call: 1 record set(s)
+# in the state and not in the file: OpenTofu destroys these unless the file states them: hcloud_zone_rrset.legacy
+
+# svc.example.org: module.dns_svc_example_org
+moved {
+  from = hcloud_zone_rrset.challenge["wiki"]
+  to   = module.dns_svc_example_org.hcloud_zone_rrset.this["_acme-challenge.wiki/CNAME"]
+}
+import {
+  for_each = toset(["_acme-challenge.metrics-01-prod/CNAME","_acme-challenge.resolver-01-prod/CNAME","_acme-challenge.resolver-02-prod/CNAME","_acme-challenge.resolver/CNAME","_acme-challenge.tracker-01-staging/CNAME","_acme-challenge.tracker-staging/CNAME","_acme-challenge.wiki-01-dev/CNAME","_acme-challenge.wiki-01-prod/CNAME","_acme-challenge.wiki-02-prod/CNAME","_acme-challenge.wiki-dev/CNAME","_acme-challenge.wiki-next/CNAME"])
+  to       = module.dns_svc_example_org.hcloud_zone_rrset.this[each.key]
+  id       = module.dns_svc_example_org.import_ids[each.key]
+}
+
+# record sets in the state whose zone is no public zone of the file (or is given by id, not by name): hcloud_zone_rrset.by_id
+[exit 0]
+
+$ kit dns takeover --state dns/takeover/state.json dns/listings/public.json
+# acme.example.com: module.dns_acme_example_com
+import {
+  for_each = toset(["*._domainkey/TXT","@/MX","@/TXT","_dmarc/TXT"])
+  to       = module.dns_acme_example_com.hcloud_zone_rrset.this[each.key]
+  id       = module.dns_acme_example_com.import_ids[each.key]
+}
+
+# example.org: module.dns_public
+moved {
+  from = hcloud_zone_rrset.apex_txt
+  to   = module.dns_public.hcloud_zone_rrset.this["@/TXT"]
+}
+moved {
+  from = hcloud_zone_rrset.www_a
+  to   = module.dns_public.hcloud_zone_rrset.this["www/A"]
+}
+moved {
+  from = hcloud_zone_rrset.www_aaaa
+  to   = module.dns_public.hcloud_zone_rrset.this["www/AAAA"]
+}
+import {
+  for_each = toset(["@/A","@/AAAA","@/CAA","@/MX","_dmarc/TXT","_sip._tcp/SRV","autodiscover/CNAME","selector1._domainkey/CNAME"])
+  to       = module.dns_public.hcloud_zone_rrset.this[each.key]
+  id       = module.dns_public.import_ids[each.key]
+}
+# already in the call: 1 record set(s)
+# in the state and not in the file: OpenTofu destroys these unless the file states them: hcloud_zone_rrset.legacy
+
+# svc.example.org: module.dns_svc_example_org
+moved {
+  from = hcloud_zone_rrset.challenge["wiki"]
+  to   = module.dns_svc_example_org.hcloud_zone_rrset.this["_acme-challenge.wiki/CNAME"]
+}
+import {
+  for_each = toset(["_acme-challenge.metrics-01-prod/CNAME","_acme-challenge.resolver-01-prod/CNAME","_acme-challenge.resolver-02-prod/CNAME","_acme-challenge.resolver/CNAME","_acme-challenge.tracker-01-staging/CNAME","_acme-challenge.tracker-staging/CNAME","_acme-challenge.wiki-01-dev/CNAME","_acme-challenge.wiki-01-prod/CNAME","_acme-challenge.wiki-02-prod/CNAME","_acme-challenge.wiki-dev/CNAME","_acme-challenge.wiki-next/CNAME"])
+  to       = module.dns_svc_example_org.hcloud_zone_rrset.this[each.key]
+  id       = module.dns_svc_example_org.import_ids[each.key]
+}
+
+# record sets in the state whose zone is no public zone of the file (or is given by id, not by name): hcloud_zone_rrset.by_id
+[exit 0]
+
+$ kit dns takeover --state dns/takeover/state.json --call example.org
+dns takeover: --call takes <zone>=<module call>
+[exit 2]
+
+$ kit dns takeover dns/listings/public.json
+dns takeover: needs --state <file|-> (the output of tofu show -json)
+[exit 2]
+
+$ kit dns --json takeover --state dns/takeover/state.json
+{
+  "unmatched": [
+    "hcloud_zone_rrset.by_id"
+  ],
+  "zones": [
+    {
+      "call": "module.dns_acme_example_com",
+      "create": [
+        "*._domainkey/TXT",
+        "@/MX",
+        "@/TXT",
+        "_dmarc/TXT"
+      ],
+      "destroy": [],
+      "done": [],
+      "import": [],
+      "listed": false,
+      "moved": [],
+      "zone": "acme.example.com"
+    },
+    {
+      "call": "module.dns_public",
+      "create": [
+        "@/A",
+        "@/AAAA",
+        "@/CAA",
+        "@/MX",
+        "_dmarc/TXT",
+        "_sip._tcp/SRV",
+        "autodiscover/CNAME",
+        "selector1._domainkey/CNAME"
+      ],
+      "destroy": [
+        "hcloud_zone_rrset.legacy"
+      ],
+      "done": [
+        "vpn/A"
+      ],
+      "import": [],
+      "listed": false,
+      "moved": [
+        {
+          "from": "hcloud_zone_rrset.apex_txt",
+          "to": "module.dns_public.hcloud_zone_rrset.this[\"@/TXT\"]"
+        },
+        {
+          "from": "hcloud_zone_rrset.www_a",
+          "to": "module.dns_public.hcloud_zone_rrset.this[\"www/A\"]"
+        },
+        {
+          "from": "hcloud_zone_rrset.www_aaaa",
+          "to": "module.dns_public.hcloud_zone_rrset.this[\"www/AAAA\"]"
+        }
+      ],
+      "zone": "example.org"
+    },
+    {
+      "call": "module.dns_svc_example_org",
+      "create": [
+        "_acme-challenge.metrics-01-prod/CNAME",
+        "_acme-challenge.resolver-01-prod/CNAME",
+        "_acme-challenge.resolver-02-prod/CNAME",
+        "_acme-challenge.resolver/CNAME",
+        "_acme-challenge.tracker-01-staging/CNAME",
+        "_acme-challenge.tracker-staging/CNAME",
+        "_acme-challenge.wiki-01-dev/CNAME",
+        "_acme-challenge.wiki-01-prod/CNAME",
+        "_acme-challenge.wiki-02-prod/CNAME",
+        "_acme-challenge.wiki-dev/CNAME",
+        "_acme-challenge.wiki-next/CNAME"
+      ],
+      "destroy": [],
+      "done": [],
+      "import": [],
+      "listed": false,
+      "moved": [
+        {
+          "from": "hcloud_zone_rrset.challenge[\"wiki\"]",
+          "to": "module.dns_svc_example_org.hcloud_zone_rrset.this[\"_acme-challenge.wiki/CNAME\"]"
+        }
+      ],
+      "zone": "svc.example.org"
+    }
+  ]
+}
+[exit 0]
+
+$ kit dns init dns/listings/public.json
+# A first records file, written by kit dns init from listings of the zones.
+# Every record stands here as its zone holds it, so kit dns audit reports no
+# difference against the same listings. Left out: NS and SOA of each zone,
+# what an ACME client writes, and the names the catalog derives.
+#
+# To do by hand, each as a change of its own:
+#   - An address of a server OpenTofu creates: declare it under `addresses`
+#     as tofu and point at it with `to:` (the lines marked "address").
+#     Addresses that several names share, each worth one named address:
+#     203.0.113.5 and 2001:db8::5 on:
+#       example.org, www.example.org
+#   - A `note:` where you know why a record exists; `protect: true` on the
+#     few records whose loss stops mail or a website.
+#   - kit dns lint and kit dns probe --connect say what is likely a mistake.
+schema: 1
+
+public:
+  acme.example.com:
+    mail: none
+  example.org:
+    records:
+      "@":
+        a: 203.0.113.5   # address
+        aaaa: "2001:db8::5"   # address
+        caa:
+          - "0 issue \"ca.example.net\""
+        mx:
+          - "0 example-org.mail.example.net"
+        txt:
+          - "v=spf1 include:spf.example.net -all"
+          - "site-verification=4f1c2a"
+        ttl: { txt: 3600 }
+      _dmarc:
+        txt:
+          - "v=DMARC1; p=quarantine; rua=mailto:dmarc@example.org"
+      _sip._tcp:
+        other: { SRV: ["10 5 5060 sip.example.net."] }
+      autodiscover:
+        cname: autodiscover.example.net
+      selector1._domainkey:
+        cname: selector1-example-org._domainkey.example.net
+      vpn:
+        a: 203.0.113.10   # address
+      www:
+        a: 203.0.113.5   # address
+        aaaa: "2001:db8::5"   # address
+  svc.example.org: {}
+[exit 0]
+
+$ kit dns init
+dns init: needs at least one listing (kit dns listing hetzner makes one)
+[exit 2]
+
+$ kit dns -f dns/nope.yml init dns/listings/public.json
+# A first records file, written by kit dns init from listings of the zones.
+# Every record stands here as its zone holds it, so kit dns audit reports no
+# difference against the same listings. Left out: NS and SOA of each zone,
+# what an ACME client writes, and the names the catalog derives.
+#
+# To do by hand, each as a change of its own:
+#   - An address of a server OpenTofu creates: declare it under `addresses`
+#     as tofu and point at it with `to:` (the lines marked "address").
+#     Addresses that several names share, each worth one named address:
+#     203.0.113.5 and 2001:db8::5 on:
+#       example.org, www.example.org
+#   - A `note:` where you know why a record exists; `protect: true` on the
+#     few records whose loss stops mail or a website.
+#   - kit dns lint and kit dns probe --connect say what is likely a mistake.
+schema: 1
+
+public:
+  acme.example.com:
+    mail: none
+  example.org:
+    records:
+      "@":
+        a: 203.0.113.5   # address
+        aaaa: "2001:db8::5"   # address
+        caa:
+          - "0 issue \"ca.example.net\""
+        mx:
+          - "0 example-org.mail.example.net"
+        txt:
+          - "v=spf1 include:spf.example.net -all"
+          - "site-verification=4f1c2a"
+        ttl: { txt: 3600 }
+      _dmarc:
+        txt:
+          - "v=DMARC1; p=quarantine; rua=mailto:dmarc@example.org"
+      _sip._tcp:
+        other: { SRV: ["10 5 5060 sip.example.net."] }
+      autodiscover:
+        cname: autodiscover.example.net
+      selector1._domainkey:
+        cname: selector1-example-org._domainkey.example.net
+      vpn:
+        a: 203.0.113.10   # address
+      www:
+        a: 203.0.113.5   # address
+        aaaa: "2001:db8::5"   # address
+  svc.example.org: {}
+[exit 0]
+
+$ kit dns -f dns/nope.yml check
+dns: dns/nope.yml not found (use -f)
+[exit 2]
+
+$ kit dns json
+{
+  "addresses": {
+    "nas": {
+      "a": [
+        "192.0.2.60"
+      ],
+      "aaaa": [
+        "2001:db8::60"
+      ],
+      "tofu": []
+    },
+    "office": {
+      "a": [
+        "203.0.113.10"
+      ],
+      "aaaa": null,
+      "tofu": []
+    },
+    "web": {
+      "a": null,
+      "aaaa": null,
+      "tofu": [
+        "a",
+        "aaaa"
+      ]
+    }
+  },
+  "records": {
+    "internal/svc.example.org/docs/CNAME": {
+      "detail": "",
+      "fqdn": "docs.svc.example.org",
+      "horizon": "internal",
+      "name": "docs",
+      "note": null,
+      "protect": false,
+      "source": "records",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": [
+        "wiki.svc.example.org"
+      ],
+      "zone": "svc.example.org"
+    },
+    "internal/svc.example.org/files/CNAME": {
+      "detail": "",
+      "fqdn": "files.svc.example.org",
+      "horizon": "internal",
+      "name": "files",
+      "note": null,
+      "protect": false,
+      "source": "records",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": [
+        "nas.svc.example.org"
+      ],
+      "zone": "svc.example.org"
+    },
+    "internal/svc.example.org/metrics-01-prod/CNAME": {
+      "detail": "peer metrics-01-prod",
+      "fqdn": "metrics-01-prod.svc.example.org",
+      "horizon": "internal",
+      "name": "metrics-01-prod",
+      "note": null,
+      "protect": false,
+      "source": "catalog",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": null,
+      "zone": "svc.example.org"
+    },
+    "internal/svc.example.org/nas/A": {
+      "detail": "address nas",
+      "fqdn": "nas.svc.example.org",
+      "horizon": "internal",
+      "name": "nas",
+      "note": null,
+      "protect": false,
+      "source": "records",
+      "to": "nas",
+      "ttl": null,
+      "type": "A",
+      "values": [
+        "192.0.2.60"
+      ],
+      "zone": "svc.example.org"
+    },
+    "internal/svc.example.org/nas/AAAA": {
+      "detail": "address nas",
+      "fqdn": "nas.svc.example.org",
+      "horizon": "internal",
+      "name": "nas",
+      "note": null,
+      "protect": false,
+      "source": "records",
+      "to": "nas",
+      "ttl": null,
+      "type": "AAAA",
+      "values": [
+        "2001:db8::60"
+      ],
+      "zone": "svc.example.org"
+    },
+    "internal/svc.example.org/printer/A": {
+      "detail": "routed device",
+      "fqdn": "printer.svc.example.org",
+      "horizon": "internal",
+      "name": "printer",
+      "note": null,
+      "protect": false,
+      "source": "catalog",
+      "to": null,
+      "ttl": null,
+      "type": "A",
+      "values": [
+        "192.0.2.50"
+      ],
+      "zone": "svc.example.org"
+    },
+    "internal/svc.example.org/resolver-01-prod/CNAME": {
+      "detail": "peer resolver-01-prod",
+      "fqdn": "resolver-01-prod.svc.example.org",
+      "horizon": "internal",
+      "name": "resolver-01-prod",
+      "note": null,
+      "protect": false,
+      "source": "catalog",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": null,
+      "zone": "svc.example.org"
+    },
+    "internal/svc.example.org/resolver-02-prod/CNAME": {
+      "detail": "peer resolver-02-prod",
+      "fqdn": "resolver-02-prod.svc.example.org",
+      "horizon": "internal",
+      "name": "resolver-02-prod",
+      "note": null,
+      "protect": false,
+      "source": "catalog",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": null,
+      "zone": "svc.example.org"
+    },
+    "internal/svc.example.org/resolver/CNAME": {
+      "detail": "alias of resolver-01-prod",
+      "fqdn": "resolver.svc.example.org",
+      "horizon": "internal",
+      "name": "resolver",
+      "note": null,
+      "protect": false,
+      "source": "catalog",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": [
+        "resolver-01-prod.svc.example.org"
+      ],
+      "zone": "svc.example.org"
+    },
+    "internal/svc.example.org/scanner/A": {
+      "detail": "",
+      "fqdn": "scanner.svc.example.org",
+      "horizon": "internal",
+      "name": "scanner",
+      "note": "Scanner on the second floor",
+      "protect": false,
+      "source": "records",
+      "to": null,
+      "ttl": null,
+      "type": "A",
+      "values": [
+        "192.0.2.61"
+      ],
+      "zone": "svc.example.org"
+    },
+    "internal/svc.example.org/tracker-01-staging/CNAME": {
+      "detail": "peer tracker-01-staging",
+      "fqdn": "tracker-01-staging.svc.example.org",
+      "horizon": "internal",
+      "name": "tracker-01-staging",
+      "note": null,
+      "protect": false,
+      "source": "catalog",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": null,
+      "zone": "svc.example.org"
+    },
+    "internal/svc.example.org/tracker-staging/CNAME": {
+      "detail": "alias of tracker-01-staging",
+      "fqdn": "tracker-staging.svc.example.org",
+      "horizon": "internal",
+      "name": "tracker-staging",
+      "note": null,
+      "protect": false,
+      "source": "catalog",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": [
+        "tracker-01-staging.svc.example.org"
+      ],
+      "zone": "svc.example.org"
+    },
+    "internal/svc.example.org/wiki-01-dev/CNAME": {
+      "detail": "peer wiki-01-dev",
+      "fqdn": "wiki-01-dev.svc.example.org",
+      "horizon": "internal",
+      "name": "wiki-01-dev",
+      "note": null,
+      "protect": false,
+      "source": "catalog",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": null,
+      "zone": "svc.example.org"
+    },
+    "internal/svc.example.org/wiki-01-prod/CNAME": {
+      "detail": "peer wiki-01-prod",
+      "fqdn": "wiki-01-prod.svc.example.org",
+      "horizon": "internal",
+      "name": "wiki-01-prod",
+      "note": null,
+      "protect": false,
+      "source": "catalog",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": null,
+      "zone": "svc.example.org"
+    },
+    "internal/svc.example.org/wiki-02-prod/CNAME": {
+      "detail": "peer wiki-02-prod",
+      "fqdn": "wiki-02-prod.svc.example.org",
+      "horizon": "internal",
+      "name": "wiki-02-prod",
+      "note": null,
+      "protect": false,
+      "source": "catalog",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": null,
+      "zone": "svc.example.org"
+    },
+    "internal/svc.example.org/wiki-dev/CNAME": {
+      "detail": "alias of wiki-01-dev",
+      "fqdn": "wiki-dev.svc.example.org",
+      "horizon": "internal",
+      "name": "wiki-dev",
+      "note": null,
+      "protect": false,
+      "source": "catalog",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": [
+        "wiki-01-dev.svc.example.org"
+      ],
+      "zone": "svc.example.org"
+    },
+    "internal/svc.example.org/wiki-next/CNAME": {
+      "detail": "alias of wiki-02-prod",
+      "fqdn": "wiki-next.svc.example.org",
+      "horizon": "internal",
+      "name": "wiki-next",
+      "note": null,
+      "protect": false,
+      "source": "catalog",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": [
+        "wiki-02-prod.svc.example.org"
+      ],
+      "zone": "svc.example.org"
+    },
+    "internal/svc.example.org/wiki/CNAME": {
+      "detail": "alias of wiki-01-prod",
+      "fqdn": "wiki.svc.example.org",
+      "horizon": "internal",
+      "name": "wiki",
+      "note": null,
+      "protect": false,
+      "source": "catalog",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": [
+        "wiki-01-prod.svc.example.org"
+      ],
+      "zone": "svc.example.org"
+    },
+    "public/acme.example.com/*._domainkey/TXT": {
+      "detail": "no mail",
+      "fqdn": "*._domainkey.acme.example.com",
+      "horizon": "public",
+      "name": "*._domainkey",
+      "note": null,
+      "protect": false,
+      "source": "mail",
+      "to": null,
+      "ttl": null,
+      "type": "TXT",
+      "values": [
+        "v=DKIM1; p="
+      ],
+      "zone": "acme.example.com"
+    },
+    "public/acme.example.com/@/MX": {
+      "detail": "no mail",
+      "fqdn": "acme.example.com",
+      "horizon": "public",
+      "name": "@",
+      "note": null,
+      "protect": false,
+      "source": "mail",
+      "to": null,
+      "ttl": null,
+      "type": "MX",
+      "values": [
+        "0 ."
+      ],
+      "zone": "acme.example.com"
+    },
+    "public/acme.example.com/@/TXT": {
+      "detail": "no mail",
+      "fqdn": "acme.example.com",
+      "horizon": "public",
+      "name": "@",
+      "note": null,
+      "protect": false,
+      "source": "mail",
+      "to": null,
+      "ttl": null,
+      "type": "TXT",
+      "values": [
+        "v=spf1 -all"
+      ],
+      "zone": "acme.example.com"
+    },
+    "public/acme.example.com/_dmarc/TXT": {
+      "detail": "no mail",
+      "fqdn": "_dmarc.acme.example.com",
+      "horizon": "public",
+      "name": "_dmarc",
+      "note": null,
+      "protect": false,
+      "source": "mail",
+      "to": null,
+      "ttl": null,
+      "type": "TXT",
+      "values": [
+        "v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s"
+      ],
+      "zone": "acme.example.com"
+    },
+    "public/example.org/@/A": {
+      "detail": "address web",
+      "fqdn": "example.org",
+      "horizon": "public",
+      "name": "@",
+      "note": null,
+      "protect": true,
+      "source": "records",
+      "to": "web",
+      "ttl": null,
+      "type": "A",
+      "values": null,
+      "zone": "example.org"
+    },
+    "public/example.org/@/AAAA": {
+      "detail": "address web",
+      "fqdn": "example.org",
+      "horizon": "public",
+      "name": "@",
+      "note": null,
+      "protect": true,
+      "source": "records",
+      "to": "web",
+      "ttl": null,
+      "type": "AAAA",
+      "values": null,
+      "zone": "example.org"
+    },
+    "public/example.org/@/CAA": {
+      "detail": "",
+      "fqdn": "example.org",
+      "horizon": "public",
+      "name": "@",
+      "note": null,
+      "protect": true,
+      "source": "records",
+      "to": null,
+      "ttl": null,
+      "type": "CAA",
+      "values": [
+        "0 issue \"ca.example.net\""
+      ],
+      "zone": "example.org"
+    },
+    "public/example.org/@/MX": {
+      "detail": "",
+      "fqdn": "example.org",
+      "horizon": "public",
+      "name": "@",
+      "note": null,
+      "protect": true,
+      "source": "records",
+      "to": null,
+      "ttl": null,
+      "type": "MX",
+      "values": [
+        "0 example-org.mail.example.net"
+      ],
+      "zone": "example.org"
+    },
+    "public/example.org/@/TXT": {
+      "detail": "",
+      "fqdn": "example.org",
+      "horizon": "public",
+      "name": "@",
+      "note": null,
+      "protect": true,
+      "source": "records",
+      "to": null,
+      "ttl": 3600,
+      "type": "TXT",
+      "values": [
+        "v=spf1 include:spf.example.net -all",
+        "site-verification=4f1c2a"
+      ],
+      "zone": "example.org"
+    },
+    "public/example.org/_dmarc/TXT": {
+      "detail": "",
+      "fqdn": "_dmarc.example.org",
+      "horizon": "public",
+      "name": "_dmarc",
+      "note": null,
+      "protect": false,
+      "source": "records",
+      "to": null,
+      "ttl": null,
+      "type": "TXT",
+      "values": [
+        "v=DMARC1; p=quarantine; rua=mailto:dmarc@example.org"
+      ],
+      "zone": "example.org"
+    },
+    "public/example.org/_sip._tcp/SRV": {
+      "detail": "",
+      "fqdn": "_sip._tcp.example.org",
+      "horizon": "public",
+      "name": "_sip._tcp",
+      "note": null,
+      "protect": false,
+      "source": "records",
+      "to": null,
+      "ttl": null,
+      "type": "SRV",
+      "values": [
+        "10 5 5060 sip.example.net."
+      ],
+      "zone": "example.org"
+    },
+    "public/example.org/autodiscover/CNAME": {
+      "detail": "",
+      "fqdn": "autodiscover.example.org",
+      "horizon": "public",
+      "name": "autodiscover",
+      "note": null,
+      "protect": false,
+      "source": "records",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": [
+        "autodiscover.example.net"
+      ],
+      "zone": "example.org"
+    },
+    "public/example.org/selector1._domainkey/CNAME": {
+      "detail": "",
+      "fqdn": "selector1._domainkey.example.org",
+      "horizon": "public",
+      "name": "selector1._domainkey",
+      "note": null,
+      "protect": false,
+      "source": "records",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": [
+        "selector1-example-org._domainkey.example.net"
+      ],
+      "zone": "example.org"
+    },
+    "public/example.org/vpn/A": {
+      "detail": "address office",
+      "fqdn": "vpn.example.org",
+      "horizon": "public",
+      "name": "vpn",
+      "note": "VPN gateway in the office, asked for by the network team",
+      "protect": false,
+      "source": "records",
+      "to": "office",
+      "ttl": null,
+      "type": "A",
+      "values": [
+        "203.0.113.10"
+      ],
+      "zone": "example.org"
+    },
+    "public/example.org/www/A": {
+      "detail": "address web",
+      "fqdn": "www.example.org",
+      "horizon": "public",
+      "name": "www",
+      "note": null,
+      "protect": false,
+      "source": "records",
+      "to": "web",
+      "ttl": null,
+      "type": "A",
+      "values": null,
+      "zone": "example.org"
+    },
+    "public/example.org/www/AAAA": {
+      "detail": "address web",
+      "fqdn": "www.example.org",
+      "horizon": "public",
+      "name": "www",
+      "note": null,
+      "protect": false,
+      "source": "records",
+      "to": "web",
+      "ttl": null,
+      "type": "AAAA",
+      "values": null,
+      "zone": "example.org"
+    },
+    "public/svc.example.org/_acme-challenge.metrics-01-prod/CNAME": {
+      "detail": "challenge of metrics-01-prod",
+      "fqdn": "_acme-challenge.metrics-01-prod.svc.example.org",
+      "horizon": "public",
+      "name": "_acme-challenge.metrics-01-prod",
+      "note": null,
+      "protect": false,
+      "source": "catalog",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": [
+        "metrics-01-prod-svc-example-org.acme.example.com"
+      ],
+      "zone": "svc.example.org"
+    },
+    "public/svc.example.org/_acme-challenge.resolver-01-prod/CNAME": {
+      "detail": "challenge of resolver-01-prod",
+      "fqdn": "_acme-challenge.resolver-01-prod.svc.example.org",
+      "horizon": "public",
+      "name": "_acme-challenge.resolver-01-prod",
+      "note": null,
+      "protect": false,
+      "source": "catalog",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": [
+        "resolver-01-prod-svc-example-org.acme.example.com"
+      ],
+      "zone": "svc.example.org"
+    },
+    "public/svc.example.org/_acme-challenge.resolver-02-prod/CNAME": {
+      "detail": "challenge of resolver-02-prod",
+      "fqdn": "_acme-challenge.resolver-02-prod.svc.example.org",
+      "horizon": "public",
+      "name": "_acme-challenge.resolver-02-prod",
+      "note": null,
+      "protect": false,
+      "source": "catalog",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": [
+        "resolver-02-prod-svc-example-org.acme.example.com"
+      ],
+      "zone": "svc.example.org"
+    },
+    "public/svc.example.org/_acme-challenge.resolver/CNAME": {
+      "detail": "challenge of resolver",
+      "fqdn": "_acme-challenge.resolver.svc.example.org",
+      "horizon": "public",
+      "name": "_acme-challenge.resolver",
+      "note": null,
+      "protect": false,
+      "source": "catalog",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": [
+        "resolver-svc-example-org.acme.example.com"
+      ],
+      "zone": "svc.example.org"
+    },
+    "public/svc.example.org/_acme-challenge.tracker-01-staging/CNAME": {
+      "detail": "challenge of tracker-01-staging",
+      "fqdn": "_acme-challenge.tracker-01-staging.svc.example.org",
+      "horizon": "public",
+      "name": "_acme-challenge.tracker-01-staging",
+      "note": null,
+      "protect": false,
+      "source": "catalog",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": [
+        "tracker-01-staging-svc-example-org.acme.example.com"
+      ],
+      "zone": "svc.example.org"
+    },
+    "public/svc.example.org/_acme-challenge.tracker-staging/CNAME": {
+      "detail": "challenge of tracker-staging",
+      "fqdn": "_acme-challenge.tracker-staging.svc.example.org",
+      "horizon": "public",
+      "name": "_acme-challenge.tracker-staging",
+      "note": null,
+      "protect": false,
+      "source": "catalog",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": [
+        "tracker-staging-svc-example-org.acme.example.com"
+      ],
+      "zone": "svc.example.org"
+    },
+    "public/svc.example.org/_acme-challenge.wiki-01-dev/CNAME": {
+      "detail": "challenge of wiki-01-dev",
+      "fqdn": "_acme-challenge.wiki-01-dev.svc.example.org",
+      "horizon": "public",
+      "name": "_acme-challenge.wiki-01-dev",
+      "note": null,
+      "protect": false,
+      "source": "catalog",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": [
+        "wiki-01-dev-svc-example-org.acme.example.com"
+      ],
+      "zone": "svc.example.org"
+    },
+    "public/svc.example.org/_acme-challenge.wiki-01-prod/CNAME": {
+      "detail": "challenge of wiki-01-prod",
+      "fqdn": "_acme-challenge.wiki-01-prod.svc.example.org",
+      "horizon": "public",
+      "name": "_acme-challenge.wiki-01-prod",
+      "note": null,
+      "protect": false,
+      "source": "catalog",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": [
+        "wiki-01-prod-svc-example-org.acme.example.com"
+      ],
+      "zone": "svc.example.org"
+    },
+    "public/svc.example.org/_acme-challenge.wiki-02-prod/CNAME": {
+      "detail": "challenge of wiki-02-prod",
+      "fqdn": "_acme-challenge.wiki-02-prod.svc.example.org",
+      "horizon": "public",
+      "name": "_acme-challenge.wiki-02-prod",
+      "note": null,
+      "protect": false,
+      "source": "catalog",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": [
+        "wiki-02-prod-svc-example-org.acme.example.com"
+      ],
+      "zone": "svc.example.org"
+    },
+    "public/svc.example.org/_acme-challenge.wiki-dev/CNAME": {
+      "detail": "challenge of wiki-dev",
+      "fqdn": "_acme-challenge.wiki-dev.svc.example.org",
+      "horizon": "public",
+      "name": "_acme-challenge.wiki-dev",
+      "note": null,
+      "protect": false,
+      "source": "catalog",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": [
+        "wiki-dev-svc-example-org.acme.example.com"
+      ],
+      "zone": "svc.example.org"
+    },
+    "public/svc.example.org/_acme-challenge.wiki-next/CNAME": {
+      "detail": "challenge of wiki-next",
+      "fqdn": "_acme-challenge.wiki-next.svc.example.org",
+      "horizon": "public",
+      "name": "_acme-challenge.wiki-next",
+      "note": null,
+      "protect": false,
+      "source": "catalog",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": [
+        "wiki-next-svc-example-org.acme.example.com"
+      ],
+      "zone": "svc.example.org"
+    },
+    "public/svc.example.org/_acme-challenge.wiki/CNAME": {
+      "detail": "challenge of wiki",
+      "fqdn": "_acme-challenge.wiki.svc.example.org",
+      "horizon": "public",
+      "name": "_acme-challenge.wiki",
+      "note": null,
+      "protect": false,
+      "source": "catalog",
+      "to": null,
+      "ttl": null,
+      "type": "CNAME",
+      "values": [
+        "wiki-svc-example-org.acme.example.com"
+      ],
+      "zone": "svc.example.org"
+    }
+  },
+  "zones": {
+    "internal": {
+      "svc.example.org": {
+        "catalog": true,
+        "provider": "netbird-zone"
+      }
+    },
+    "public": {
+      "acme.example.com": {
+        "mail": "none"
+      },
+      "example.org": {
+        "mail": null
+      },
+      "svc.example.org": {
+        "mail": null
+      }
+    }
+  }
+}
+[exit 0]
+

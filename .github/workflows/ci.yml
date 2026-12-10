@@ -10,6 +10,8 @@ permissions:
 
 env:
   TOFU_VERSION: 1.11.5
+  GO_VERSION: "1.27"
+  GOVULNCHECK_VERSION: v1.10.0
 
 jobs:
   tofu:
@@ -23,13 +25,19 @@ jobs:
         with:
           tofu_version: ${{ env.TOFU_VERSION }}
           tofu_wrapper: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
       - name: tofu fmt -check
         run: tofu fmt -check -recursive -diff
       - name: tofu validate
         run: ci/validate.sh
       - name: tofu test
         run: |
-          for module in catalog dns dns-hetzner dns-netbird-zone netbird netbird-peers secrets secrets-sops; do
+          # The catalog and dns modules start the kit's program (bin/kit builds
+          # it from this checkout), so this job needs Go.
+          for module in catalog dns dns-hetzner dns-netbird-zone netbird netbird-peers; do
             tofu -chdir="tofu/modules/$module" init -input=false -backend=false
             tofu -chdir="tofu/modules/$module" test
           done
@@ -39,27 +47,31 @@ jobs:
             tofu -chdir="examples/$example" test
           done
 
-  examples:
-    name: examples (schema, plan messages, lookups)
+  go:
+    name: go (fmt, vet, test, govulncheck)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          tofu_version: ${{ env.TOFU_VERSION }}
-          tofu_wrapper: false
-      - name: install check-jsonschema
-        run: pipx install check-jsonschema==0.33.0
-      - name: check examples
-        run: ci/check-examples.sh
-      - name: check bin/catalog lookups
-        run: ci/check-lookups.sh
-      - name: check the example records and bin/dns
-        run: ci/check-dns.sh
-      - name: check the example register and bin/secrets
-        run: ci/check-secrets.sh
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
+      - name: go vet
+        run: go vet ./...
+      # The rules against every invalid example, the models against
+      # expected.json, the commands against their stored output.
+      - name: go test
+        run: go test ./...
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@${{ env.GOVULNCHECK_VERSION }} ./...
+      - name: bin/kit builds the program from the checkout
+        run: bin/kit catalog -f examples/catalog/catalog.yml check
+      - name: bin/kit rebuilds on changed content, builds read-only, reads Go versions
+        run: ci/check-bin-kit.sh
 
   ansible:
     name: ansible (lint, syntax)

@@ -1,0 +1,9 @@
+# No rule of its own: the schema says it.
+# expect-error: the schema rejects: public.example.org.records.www.protect: is a text, must be true or false
+schema: 1
+public:
+  example.org:
+    records:
+      www: { a: 203.0.113.10, protect: "true" }
+  svc.example.org: {}
+  acme.example.com: {}

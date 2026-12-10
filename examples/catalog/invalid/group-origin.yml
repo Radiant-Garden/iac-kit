@@ -1,6 +1,4 @@
-# expect-output: groups
 # expect-error: a general group comes from the directory or is local: staff: entra
-# schema: invalid
 schema: 1
 site:
   domains: { services: svc.example.org }

@@ -1,6 +1,4 @@
-# expect-output: records
 # expect-error: a record needs at least one value: public.example.org.records.www
-# schema: invalid
 schema: 1
 public:
   example.org:

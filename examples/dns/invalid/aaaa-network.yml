@@ -1,6 +1,4 @@
-# expect-output: records
 # expect-error: an aaaa that ends in :: is a network, not a host; give the address the server answers on: public/example.org/www/AAAA: 2001:db8:1234::
-# schema: valid
 schema: 1
 addresses:
   web: { aaaa: "2001:db8:1234::" }

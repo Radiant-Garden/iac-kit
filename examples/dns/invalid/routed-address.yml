@@ -1,6 +1,4 @@
-# expect-output: records
 # expect-error: this is the address of a routed device in the catalog; point at the device's name instead: internal.svc.example.org.records.scanner: 192.0.2.50
-# schema: valid
 schema: 1
 public:
   svc.example.org: {}

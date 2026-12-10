@@ -1,6 +1,4 @@
-# expect-output: guests
 # expect-error: vm_id must be unique per platform: proxmox-lxc/201 (resolver-01-prod, resolver-02-prod)
-# schema: valid
 schema: 1
 site:
   domains: { services: svc.example.org }

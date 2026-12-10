@@ -1,8 +1,7 @@
 # An instance name can only be well-formed for one app, so a duplicate also
 # breaks the name rule in the other app; both messages appear.
-# expect-output: instances
 # expect-error: instance names must be unique across apps: wiki-01-prod (docs, wiki)
-# schema: valid
+# expect-error: instance names must be <app>-<nn>-<env> with <env> from site.environments: docs: wiki-01-prod
 schema: 1
 site:
   domains: { services: svc.example.org }

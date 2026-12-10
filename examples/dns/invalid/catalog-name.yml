@@ -1,6 +1,4 @@
-# expect-output: records
 # expect-error: gets no record from the file: internal.svc.example.org.records.wiki
-# schema: valid
 schema: 1
 public:
   svc.example.org: {}

@@ -1,12 +1,12 @@
-# tofu test for the dns module, run from tofu/modules/dns.
+# tofu test for the dns module, run from tofu/modules/dns, with the real
+# program.
 #
-# The catalog module runs first; its outputs are this module's input, as in a
-# real root. "valid" compares every output with examples/dns/expected.json,
-# which is checked by hand against the rules, not taken over unread.
-#
-# Every file in examples/dns/invalid/ has a run below that expects the output
-# named in its "# expect-output:" header to fail the plan. ci/check-dns.sh
-# checks the message and that this list is complete.
+# "valid" compares every output with examples/dns/expected.json, which is
+# checked by hand, not taken over from the program unread. The rules on the
+# file, and every invalid file in examples/dns/invalid/, are tested by
+# `go test ./internal/records`: a broken file fails the data source, which
+# `expect_failures` cannot name. What is tested here is what this module
+# does itself: binding the addresses a root gives, and its two rules on them.
 
 run "catalog" {
   # apply, not plan: only an applied run hands its outputs to the runs after it.
@@ -18,7 +18,7 @@ run "catalog" {
   }
 
   variables {
-    catalog = yamldecode(file("../../../examples/catalog/catalog.yml"))
+    file = "../../../examples/catalog/catalog.yml"
   }
 }
 
@@ -26,8 +26,8 @@ run "valid" {
   command = plan
 
   variables {
-    records = yamldecode(file("../../../examples/dns/records.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
+    file    = "../../../examples/dns/records.yml"
+    catalog = { model = run.catalog.model }
   }
 
   assert {
@@ -44,13 +44,29 @@ run "valid" {
   }
 }
 
+# The catalog as an object of the three outputs the module reads, as a root's
+# test may hand it: the same list.
+run "catalog_as_outputs" {
+  command = plan
+
+  variables {
+    file    = "../../../examples/dns/records.yml"
+    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
+  }
+
+  assert {
+    condition     = jsonencode(output.records) == jsonencode(jsondecode(file("../../../examples/dns/expected.json")).records)
+    error_message = "output.records differs from expected.json: ${jsonencode(output.records)}"
+  }
+}
+
 # A root that knows the addresses marked tofu: the records carry the values.
 run "addresses_from_the_root" {
   command = plan
 
   variables {
-    records   = yamldecode(file("../../../examples/dns/records.yml"))
-    catalog   = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
+    file      = "../../../examples/dns/records.yml"
+    catalog   = { model = run.catalog.model }
     addresses = jsondecode(file("../../../examples/dns/addresses.json"))
   }
 
@@ -66,14 +82,22 @@ run "addresses_from_the_root" {
     condition     = output.records["public/example.org/www/A"].to == "web"
     error_message = "www A should still say which address it points to"
   }
+  assert {
+    condition     = jsonencode(output.addresses.web) == jsonencode({ a = ["203.0.113.5"], aaaa = ["2001:db8::5"], tofu = ["a", "aaaa"] })
+    error_message = "the address should carry the root's values: ${jsonencode(output.addresses.web)}"
+  }
+  assert {
+    condition     = jsonencode(output.records["internal/svc.example.org/nas/A"].values) == jsonencode(["192.0.2.60"])
+    error_message = "an address stated in the file keeps its value: ${jsonencode(output.records["internal/svc.example.org/nas/A"])}"
+  }
 }
 
 run "addresses_from_the_root_missing" {
   command = plan
 
   variables {
-    records   = yamldecode(file("../../../examples/dns/records.yml"))
-    catalog   = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
+    file      = "../../../examples/dns/records.yml"
+    catalog   = { model = run.catalog.model }
     addresses = { web = { a = ["203.0.113.5"] } }
   }
 
@@ -84,276 +108,12 @@ run "addresses_from_the_root_not_marked" {
   command = plan
 
   variables {
-    records   = yamldecode(file("../../../examples/dns/records.yml"))
-    catalog   = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
+    file      = "../../../examples/dns/records.yml"
+    catalog   = { model = run.catalog.model }
     addresses = { web = { a = ["203.0.113.5"], aaaa = ["2001:db8::5"] }, office = { a = ["203.0.113.10"] } }
   }
 
   expect_failures = [output.addresses]
-}
-
-run "invalid_address_empty" {
-  command = plan
-
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/address-empty.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
-  }
-
-  expect_failures = [output.addresses]
-}
-
-run "invalid_address_undeclared" {
-  command = plan
-
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/address-undeclared.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
-  }
-
-  expect_failures = [output.addresses]
-}
-
-run "invalid_address_unused" {
-  command = plan
-
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/address-unused.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
-  }
-
-  expect_failures = [output.addresses]
-}
-
-run "invalid_address_value" {
-  command = plan
-
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/address-value.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
-  }
-
-  expect_failures = [output.addresses]
-}
-
-run "invalid_addresses_list" {
-  command = plan
-
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/addresses-list.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
-  }
-
-  expect_failures = [output.zones]
-}
-
-run "invalid_catalog_name" {
-  command = plan
-
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/catalog-name.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
-  }
-
-  expect_failures = [output.records]
-}
-
-run "invalid_challenge_zone_undeclared" {
-  command = plan
-
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/challenge-zone-undeclared.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
-  }
-
-  expect_failures = [output.zones]
-}
-
-run "invalid_cname_and_other" {
-  command = plan
-
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/cname-and-other.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
-  }
-
-  expect_failures = [output.records]
-}
-
-run "invalid_cname_target" {
-  command = plan
-
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/cname-target.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
-  }
-
-  expect_failures = [output.records]
-}
-
-run "invalid_duplicate_set" {
-  command = plan
-
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/duplicate-set.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
-  }
-
-  expect_failures = [output.records]
-}
-
-run "invalid_mail_none_and_mx" {
-  command = plan
-
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/mail-none-and-mx.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
-  }
-
-  expect_failures = [output.records]
-}
-
-run "invalid_mail_unsupported" {
-  command = plan
-
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/mail-unsupported.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
-  }
-
-  expect_failures = [output.zones]
-}
-
-run "invalid_other_type" {
-  command = plan
-
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/other-type.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
-  }
-
-  expect_failures = [output.records]
-}
-
-run "invalid_public_shadows_internal" {
-  command = plan
-
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/public-shadows-internal.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
-  }
-
-  expect_failures = [output.records]
-}
-
-run "invalid_record_empty" {
-  command = plan
-
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/record-empty.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
-  }
-
-  expect_failures = [output.records]
-}
-
-run "invalid_record_name" {
-  command = plan
-
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/record-name.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
-  }
-
-  expect_failures = [output.zones]
-}
-
-run "invalid_record_value" {
-  command = plan
-
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/record-value.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
-  }
-
-  expect_failures = [output.records]
-}
-
-run "invalid_routed_address" {
-  command = plan
-
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/routed-address.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
-  }
-
-  expect_failures = [output.records]
-}
-
-run "invalid_schema_version" {
-  command = plan
-
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/schema-version.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
-  }
-
-  expect_failures = [output.zones]
-}
-
-run "invalid_ttl_type" {
-  command = plan
-
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/ttl-type.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
-  }
-
-  expect_failures = [output.records]
-}
-
-run "invalid_unknown_key" {
-  command = plan
-
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/unknown-key.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
-  }
-
-  expect_failures = [output.zones]
-}
-
-run "invalid_mx_host" {
-  command = plan
-
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/mx-host.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
-  }
-
-  expect_failures = [output.records]
-}
-
-run "invalid_acme_token" {
-  command = plan
-
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/acme-token.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
-  }
-
-  expect_failures = [output.records]
-}
-
-run "invalid_aaaa_network" {
-  command = plan
-
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/aaaa-network.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
-  }
-
-  expect_failures = [output.records]
 }
 
 # What a cloud provider calls a server's IPv6 address can be the network.
@@ -361,31 +121,43 @@ run "addresses_from_the_root_network" {
   command = plan
 
   variables {
-    records   = yamldecode(file("../../../examples/dns/records.yml"))
-    catalog   = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
+    file      = "../../../examples/dns/records.yml"
+    catalog   = { model = run.catalog.model }
     addresses = { web = { a = ["203.0.113.5"], aaaa = ["2001:db8:1234::"] } }
   }
 
   expect_failures = [output.records]
 }
 
-run "invalid_note_lines" {
+# A fixture in place of the program, as a root's own tests can do it.
+run "fixture" {
   command = plan
 
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/note-lines.yml"))
-    catalog = { site = run.catalog.site, service_names = run.catalog.service_names, acme_names = run.catalog.acme_names }
+  override_data {
+    target = data.external.dns
+    values = {
+      result = {
+        model = "{\"zones\":{\"public\":{\"example.org\":{\"mail\":null}},\"internal\":{}},\"addresses\":{\"web\":{\"a\":null,\"aaaa\":null,\"tofu\":[\"a\"]}},\"records\":{\"public/example.org/www/A\":{\"horizon\":\"public\",\"zone\":\"example.org\",\"name\":\"www\",\"fqdn\":\"www.example.org\",\"type\":\"A\",\"values\":null,\"to\":\"web\",\"ttl\":null,\"source\":\"records\",\"detail\":\"address web\",\"note\":null,\"protect\":false}}}"
+      }
+    }
   }
 
-  expect_failures = [output.records]
+  variables {
+    file      = "does-not-matter.yml"
+    catalog   = { model = run.catalog.model }
+    addresses = { web = { a = ["203.0.113.5"] } }
+  }
+
+  assert {
+    condition     = jsonencode(output.records["public/example.org/www/A"].values) == jsonencode(["203.0.113.5"])
+    error_message = "the fixture's record should carry the root's address: ${jsonencode(output.records)}"
+  }
 }
 
 # The same module with another catalog. It comes after every run that reads
 # run.catalog: tofu test keeps one state per module source, so from here on
 # only this run's outputs can be read.
 run "catalog_no_dns" {
-  # apply, not plan: only an applied run hands its outputs to the runs after it.
-  # The catalog module has no resources, so nothing is created.
   command = apply
 
   module {
@@ -393,7 +165,7 @@ run "catalog_no_dns" {
   }
 
   variables {
-    catalog = yamldecode(file("../../../examples/dns/catalogs/no-dns.yml"))
+    file = "../../../examples/dns/catalogs/no-dns.yml"
   }
 }
 
@@ -402,23 +174,12 @@ run "dns_off" {
   command = plan
 
   variables {
-    records = { schema = 1, public = { "example.org" = { records = { www = { a = "203.0.113.10" } } } } }
-    catalog = { site = run.catalog_no_dns.site, service_names = run.catalog_no_dns.service_names, acme_names = run.catalog_no_dns.acme_names }
+    file    = "tests/dns-off.yml"
+    catalog = { model = run.catalog_no_dns.model }
   }
 
   assert {
     condition     = length(output.zones["internal"]) == 0 && jsonencode(keys(output.records)) == jsonencode(["public/example.org/www/A"])
     error_message = "with DNS off only the file's public records remain: ${jsonencode(keys(output.records))}"
   }
-}
-
-run "invalid_internal_without_dns" {
-  command = plan
-
-  variables {
-    records = yamldecode(file("../../../examples/dns/invalid/internal-without-dns.yml"))
-    catalog = { site = run.catalog_no_dns.site, service_names = run.catalog_no_dns.service_names, acme_names = run.catalog_no_dns.acme_names }
-  }
-
-  expect_failures = [output.zones]
 }

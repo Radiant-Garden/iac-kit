@@ -1,6 +1,4 @@
-# expect-output: zones
 # expect-error: in lowercase: public.example.org.records.WWW
-# schema: invalid
 schema: 1
 public:
   example.org:

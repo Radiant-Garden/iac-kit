@@ -12,8 +12,8 @@ terraform {
 }
 
 module "catalog" {
-  source  = "../../../catalog"
-  catalog = yamldecode(file("${path.module}/../../../../../examples/catalog/catalog.yml"))
+  source = "../../../catalog"
+  file   = "${path.module}/../../../../../examples/catalog/catalog.yml"
 }
 
 output "catalog" {

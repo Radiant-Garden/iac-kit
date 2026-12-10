@@ -1,0 +1,13 @@
+# What a root gives (here in the header, as bin/dns --addresses takes it)
+# must be what the file marks tofu: web has an aaaa from tofu as well.
+# addresses: {"web": {"a": ["203.0.113.5"]}}
+# expect-error: the root must give exactly the addresses marked tofu: missing web.aaaa
+schema: 1
+addresses:
+  web: { a: tofu, aaaa: tofu }
+public:
+  example.org:
+    records:
+      www: { to: web }
+  svc.example.org: {}
+  acme.example.com: {}

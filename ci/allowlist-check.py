@@ -58,7 +58,7 @@ CODE_ROOTS = {
     "var", "local", "locals", "module", "each", "data", "output", "path",
     "self", "count", "terraform", "tofu", "run", "item", "ansible", "site",
     "apps", "instances", "catalog", "sign_in", "guest", "guests", "policies",
-    "domains", "raw", "value", "key",
+    "domains", "raw", "value", "key", "model",
 }
 
 IPV4 = re.compile(r"(?<![\w.])(\d{1,3}(?:\.\d{1,3}){3})(?:/(\d{1,2}))?(?![\w.])")
@@ -117,6 +117,8 @@ def check_file(path, allowed):
             labels = name.split(".")
             if len(labels) == 2 and len(labels[0]) == 1:
                 continue  # attribute access on a loop variable: i.app, a.host
+            if path.suffix == ".go" and labels[-1][:1].isupper():
+                continue  # Go: a field or method of a value, written Capitalised
             # Code paths (module.catalog.site, local.raw_site.domains) start
             # with a code root or an identifier with an inner underscore; drop
             # such leading labels and check what is left, so a customer domain

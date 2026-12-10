@@ -1,6 +1,4 @@
-# expect-output: routed
 # expect-error: a routed resource needs exactly one of address and range: printer
-# schema: invalid
 schema: 1
 site:
   domains: { services: svc.example.org }

@@ -1,6 +1,4 @@
-# expect-output: site
 # expect-error: list entries must not be empty (null): apps.wiki.access.user.groups
-# schema: invalid
 schema: 1
 site:
   domains: { services: svc.example.org }

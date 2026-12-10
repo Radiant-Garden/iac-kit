@@ -3,9 +3,11 @@
 Reusable OpenTofu modules and a catalog schema for running internal services
 behind NetBird: one catalog describes the apps, their instances and where they
 run, and everything else (NetBird groups and policies, DNS names, ACME
-delegation, sign-in registrations) is derived from it in OpenTofu. Ansible
-reads the same derived model with `tofu output -json catalog`, so there is no
-second implementation that could drift.
+delegation, sign-in registrations) is derived from it. The kit's program
+(`kit`, in Go) checks the files and derives the model; the kit's modules start
+it during a plan and OpenTofu builds from its result. Ansible reads the same
+model with `tofu output -json catalog`, so there is no second implementation
+that could drift.
 
 Customer repositories **reference** the kit by a pinned tag; they never fork it.
 
@@ -13,21 +15,18 @@ Customer repositories **reference** the kit by a pinned tag; they never fork it.
 
 ```
 ansible/                        the Ansible collection radiantgarden.iac_kit: roles for the hosts
-bin/catalog                     check a catalog and look things up in it
-bin/dns                         check the DNS records and compare them with the real zones
-bin/dns-listing-hetzner         what public zones at Hetzner hold, for bin/dns audit
-bin/secrets                     check a register of credentials against the SOPS files
+bin/kit                         the kit's program: builds it from this checkout on first use, then runs it
+bin/catalog, bin/dns, bin/dns-listing-hetzner, bin/secrets   the old names, for one release
+cmd/kit/, internal/             the program's source: rules, models, commands
 schema/catalog.v1.schema.json   structure and types of catalog.yml
 schema/dns.v1.schema.json       structure and types of dns/records.yml
 schema/secrets.v1.schema.json   structure and types of secrets/register.yml
-tofu/modules/catalog/           validates and normalises the catalog (outputs only)
-tofu/modules/dns/               one list of every DNS record, from catalog and records file (outputs only)
+tofu/modules/catalog/           starts the program on the catalog and hands its model to OpenTofu
+tofu/modules/dns/               the same for the records: one list of every DNS record
 tofu/modules/dns-hetzner/       writes one public zone at Hetzner from that list
 tofu/modules/dns-netbird-zone/  writes one internal zone as a NetBird zone from that list
 tofu/modules/netbird/           groups, policies and routed networks in NetBird, from the catalog
 tofu/modules/netbird-peers/     who is enrolled in NetBird (data sources only)
-tofu/modules/secrets/           validates the register and checks it against an inventory
-tofu/modules/secrets-sops/      reads SOPS files without decrypting them: the inventory
 examples/catalog/               an example catalog, its expected output, invalid catalogs
 examples/dns/                   an example records file, its expected list, invalid files, a listing
 examples/dns-hetzner/           an example root: three zones at Hetzner written from the list
@@ -37,6 +36,7 @@ examples/ansible/               an example play that uses the collection
 examples/secrets/               an example register with SOPS files, invalid registers
 ci/                             checks run by CI (and locally)
 docs/design.md                  what the kit is for, how it works, the rules it is built by
+docs/secrets.md                 the register of credentials: format, rules, the SOPS files
 docs/CHANGELOG.md
 ```
 
@@ -88,24 +88,24 @@ The schema is unstable until v1.0.
 
 ## Checking and looking things up
 
-`bin/catalog` evaluates a `catalog.yml` with the catalog module in a
-throwaway root: no providers, no state, no secrets, nothing applied. It
-checks every rule and answers questions about the infrastructure the catalog
-describes, as text for people or with `--json` for scripts and AI agents:
+`kit catalog` checks a `catalog.yml` with the same program a plan starts: no
+providers, no state, no secrets, nothing applied. It checks every rule and
+answers questions about the infrastructure the catalog describes, as text for
+people or with `--json` for scripts and AI agents:
 
 ```sh
-bin/catalog -f catalog.yml check                 # every broken rule, or a summary
-bin/catalog -f catalog.yml host apps-01          # what runs on a host
-bin/catalog -f catalog.yml name wiki             # what a name is and where it points
-bin/catalog -f catalog.yml instance wiki-01-prod # placement, upstream, names, ACME targets
-bin/catalog -f catalog.yml access staff          # what a group may reach
-bin/catalog -f catalog.yml groups                # every user group and what it is
-bin/catalog -f catalog.yml routed                # devices and networks behind routing peers
-bin/catalog -f catalog.yml --json app wiki       # the same as JSON
-bin/catalog -f catalog.yml json '.service_names | keys'
+kit catalog -f catalog.yml check                 # every broken rule, or a summary
+kit catalog -f catalog.yml host apps-01          # what runs on a host
+kit catalog -f catalog.yml name wiki             # what a name is and where it points
+kit catalog -f catalog.yml instance wiki-01-prod # placement, upstream, names, ACME targets
+kit catalog -f catalog.yml access staff          # what a group may reach
+kit catalog -f catalog.yml groups                # every user group and what it is
+kit catalog -f catalog.yml routed                # devices and networks behind routing peers
+kit catalog -f catalog.yml --json app wiki       # the same as JSON
+kit catalog -f catalog.yml json '.service_names | keys'   # a filter needs jq
 ```
 
-`bin/catalog --help` lists every command. It shows what the file says, which
+`kit catalog --help` lists every command. It shows what the file says, which
 is what Tofu will build after the next apply; a deployed state that differs
 shows up as a pending `tofu plan`.
 
@@ -132,19 +132,19 @@ internal:
       scanner: { a: 192.0.2.61 }
 ```
 
-The `dns` module merges both into one list. `bin/dns` shows it and compares
+The program merges both into one list, for the `dns` module and for `kit dns`, which shows it and compares
 it with what the zones really hold, so a record somebody made by hand does
 not stay unseen:
 
 ```sh
-bin/dns init listing.json > dns/records.yml   # a first file, from what the zones hold
-bin/dns check                              # every broken rule, or a summary
-bin/dns list example.org                   # every record of a zone, and where it is stated
-bin/dns show wiki                          # everything about one name
-bin/dns-listing-hetzner example.org > listing.json   # needs HCLOUD_TOKEN, reads only
-bin/dns audit listing.json                 # only in code, only in the zone, or different
-bin/dns lint                               # allowed by the rules, and still likely a mistake
-bin/dns probe                              # is what the file points at outside itself still there?
+kit dns init listing.json > dns/records.yml   # a first file, from what the zones hold
+kit dns check                              # every broken rule, or a summary
+kit dns list example.org                   # every record of a zone, and where it is stated
+kit dns show wiki                          # everything about one name
+kit dns listing hetzner example.org > listing.json   # needs HCLOUD_TOKEN, reads only
+kit dns audit listing.json                 # only in code, only in the zone, or different
+kit dns lint                               # allowed by the rules, and still likely a mistake
+kit dns probe                              # is what the file points at outside itself still there?
 ```
 
 The file format, the rules and the listing format are in
@@ -201,19 +201,19 @@ credentials:
     checked: 2026-06-01
 ```
 
-`bin/secrets` checks the register against the SOPS files. SOPS leaves key
+`kit secrets` checks the register against the SOPS files. SOPS leaves key
 names and recipients in plain text, so nothing is decrypted and no key is
 needed: it runs in CI.
 
 ```sh
-bin/secrets check                    # every rule, or a summary
-bin/secrets files                    # the SOPS files, their keys and recipients
-bin/secrets list                     # credentials by expiry
-bin/secrets show SYNC_NETBIRD_TOKEN  # where it is stored and how to renew it
-bin/secrets due 30                   # what somebody has to renew within 30 days; fails if anything
-bin/secrets person alex              # what hangs on a person's own accounts
-bin/secrets ics > expiries.ics       # a calendar event per expiry
-bin/secrets audit listings/*.json    # compare with what the issuers list
+kit secrets check                    # every rule, or a summary
+kit secrets files                    # the SOPS files, their keys and recipients
+kit secrets list                     # credentials by expiry
+kit secrets show SYNC_NETBIRD_TOKEN  # where it is stored and how to renew it
+kit secrets due 30                   # what somebody has to renew within 30 days; fails if anything
+kit secrets person alex              # what hangs on a person's own accounts
+kit secrets ics > expiries.ics       # a calendar event per expiry
+kit secrets audit listings/*.json    # compare with what the issuers list
 ```
 
 `check` fails when
@@ -226,15 +226,14 @@ bin/secrets audit listings/*.json    # compare with what the issuers list
   renewed, and the register still says the old expiry).
 
 Which SOPS files exist and where a key is stored is never written down: it is
-read from git and `.sops.yaml`. The register format and every rule are in
-[`tofu/modules/secrets/README.md`](tofu/modules/secrets/README.md), the SOPS
-side in [`tofu/modules/secrets-sops/README.md`](tofu/modules/secrets-sops/README.md).
+read from git and `.sops.yaml`. The register format, every rule and the
+reading of SOPS files are in [`docs/secrets.md`](docs/secrets.md).
 The full example is [`examples/secrets/`](examples/secrets/).
 
 `due` is the command for a schedule: run weekly, it fails 30 days before an
 expiry, and needs neither a key nor the state. The dates of the last change
 (`check`, `list`, `show`) need the full git history (`fetch-depth: 0`); in a
-shallow clone, or without git, `bin/secrets` says that it has none and does
+shallow clone, or without git, `kit secrets` says that it has none and does
 not compare `checked`.
 
 Two things come from outside the register, each in a fixed JSON format:
@@ -277,44 +276,49 @@ and [`examples/secrets/listings/`](examples/secrets/listings/).
 
 ## Requirements
 
-OpenTofu ≥ 1.11; the collection needs ansible-core ≥ 2.16. `bin/catalog` and `bin/dns` also need jq and column;
-`bin/secrets` needs jq, git and column (not sops); `bin/dns-listing-hetzner`
-needs curl and jq.
+OpenTofu ≥ 1.11 and Go ≥ 1.27, with bash, on every machine that plans or
+calls `kit`: the kit's modules start the program, and `bin/kit` builds it from
+the kit's checkout on first use (the first time on a machine takes a while;
+after that a check takes a fraction of a second). It builds again when a
+source changes, keeps one build per system and processor in `.build/`, and
+builds into `~/.cache/iac-kit/` where the checkout is read-only. The root's lock file gets
+`hashicorp/external`. `kit secrets` also needs git (not sops); `json` with a
+filter needs jq. The collection needs ansible-core ≥ 2.16.
+
+Where there is no root (a scheduled audit in CI), the program runs straight
+from the tag: `go install github.com/Radiant-Garden/iac-kit/cmd/kit@vX.Y.Z`, then
+`kit dns audit …` ([`examples/ci/dns-audit.yml`](examples/ci/dns-audit.yml)).
 
 ## Development
 
 ```sh
+gofmt -l . && go vet ./...
+go test ./...                                    # every rule against its invalid examples, the models
+                                                 # against expected.json, the commands against stored output
+ci/check-bin-kit.sh                              # bin/kit builds once, again on changed content, read-only too
 tofu fmt -check -recursive
 ci/validate.sh                                   # tofu validate, every module and example
 tofu -chdir=tofu/modules/catalog init -backend=false
-tofu -chdir=tofu/modules/catalog test            # output = expected.json, invalid catalogs fail
-tofu -chdir=tofu/modules/dns test                # same for the DNS records (init first, as above)
+tofu -chdir=tofu/modules/catalog test            # the outputs equal expected.json, with the real program
+tofu -chdir=tofu/modules/dns test                # the same for the DNS records, and the addresses a root gives
 tofu -chdir=tofu/modules/dns-hetzner test        # what would be written, with a mocked provider
 tofu -chdir=examples/dns-hetzner test            # the example root with three zones, mocked as well
 tofu -chdir=tofu/modules/netbird test            # groups, policies and routed networks; also netbird-peers, dns-netbird-zone
 tofu -chdir=examples/netbird test                # the three wired together
-tofu -chdir=tofu/modules/secrets test            # same for the register
-tofu -chdir=tofu/modules/secrets-sops test       # reads the example's SOPS files
-CHECK_JSONSCHEMA="pipx run check-jsonschema==0.33.0" ci/check-examples.sh
-ci/check-lookups.sh                              # bin/catalog answers match the example
-CHECK_JSONSCHEMA="pipx run check-jsonschema==0.33.0" ci/check-dns.sh   # the same for bin/dns, and audit
-CHECK_JSONSCHEMA="pipx run check-jsonschema==0.33.0" ci/check-secrets.sh
 (cd ansible && pipx run ansible-lint --profile production)   # the collection
 python3 ci/allowlist-check.py --self-test        # the checker still catches what it is for
 python3 ci/allowlist-check.py                    # no names or addresses outside ci/allowlist.txt
 python3 ci/allowlist-check.py --commits HEAD     # same for commit messages
 ```
 
-`ci/check-examples.sh` plans every catalog in `examples/catalog/invalid/` and
-checks the message from its `# expect-error:` header, whether the JSON Schema
-accepts it (`# schema:`), and that `tofu test` has a run for it.
-`ci/check-secrets.sh` does the same for the registers in
-`examples/secrets/invalid/`, then runs `bin/secrets` on a copy of the example
-in a new git repository: every command and its exit status, and changes that
-must break a rule or an audit, also where git, a file name or the caller's
-environment is unusual. The example's SOPS files
-are written by `examples/secrets/generate.sh` with keys it throws away: no
-private key is in the repository, and none is needed to check.
+Every file in `examples/*/invalid/` states in `# expect-error:` headers the
+findings it must give, one header per finding; `go test` checks that it gives
+exactly those, and that every rule has such a file. The commands' printed
+answers on the examples are stored next to their tests and read by hand when
+they change (`go test ./internal/cli/... -update` rewrites them). The
+example's SOPS files are written by `examples/secrets/generate.sh` with keys
+it throws away: no private key is in the repository, and none is needed to
+check.
 
 ### No customer data
 

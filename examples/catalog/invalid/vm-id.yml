@@ -1,6 +1,4 @@
-# expect-output: guests
 # expect-error: vm_id must be an integer of at least 100: resolver-01-prod: 42
-# schema: invalid
 schema: 1
 site:
   domains: { services: svc.example.org }

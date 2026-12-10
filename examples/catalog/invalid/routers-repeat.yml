@@ -1,6 +1,4 @@
-# expect-output: routed
 # expect-error: routers must not repeat an entry: office
-# schema: invalid
 schema: 1
 site:
   domains: { services: svc.example.org }

@@ -1,0 +1,12 @@
+# expect-error: a key is stated twice: apps.wiki.instances.wiki-01-prod.host
+schema: 1
+site:
+  domains: { services: svc.example.org }
+  environments: [prod]
+apps:
+  wiki:
+    access: { user: { ports: [tcp/443] } }
+    instances:
+      wiki-01-prod:
+        host: apps-01
+        host: apps-02

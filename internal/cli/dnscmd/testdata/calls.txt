@@ -1,0 +1,38 @@
+check
+--json check
+zones
+--json zones
+list
+list example.org
+list svc.example.org
+list acme.example.com
+--json list acme.example.com
+list nope.example.org
+show printer
+show scanner
+show example.org
+show _dmarc.example.org
+show files
+show *._domainkey.acme.example.com
+--json show scanner
+show nope
+show
+--addresses dns/addresses.json show www.example.org
+--addresses dns/addresses.json check
+audit dns/listings/public.json
+--addresses dns/addresses.json audit dns/listings/public.json
+--json audit dns/listings/public.json
+audit
+lint
+-f dns/lint/records.yml lint
+-f dns/lint/records.yml --json lint
+takeover --state dns/takeover/state.json --call example.org=dns_public dns/listings/public.json
+takeover --state dns/takeover/state.json dns/listings/public.json
+takeover --state dns/takeover/state.json --call example.org
+takeover dns/listings/public.json
+--json takeover --state dns/takeover/state.json
+init dns/listings/public.json
+init
+-f dns/nope.yml init dns/listings/public.json
+-f dns/nope.yml check
+json

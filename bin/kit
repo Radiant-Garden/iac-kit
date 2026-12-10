@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# kit – the kit's program. Built from this checkout on first use (and again
+# whenever its source changes), then run. Needs Go; the program is never
+# fetched in built form, so the tag that pins the modules pins the program
+# too.
+#
+#   kit catalog|dns|secrets [options] <command> [argument]   (kit --help)
+set -euo pipefail
+unset CDPATH
+
+kit=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+min_go=1.27
+
+need_go() {
+  echo "kit: needs Go $min_go or later to build its program ($1)" >&2
+  exit 2
+}
+
+# One build per system and processor: a checkout shared with a container or
+# another machine must not run a build it can't execute. Where the checkout
+# can't be written to (a read-only mount, a module cache), the build goes to
+# the user's cache, one per checkout.
+platform=$(uname -s)-$(uname -m)
+dir=$kit/.build
+if ! { mkdir -p "$dir" && [[ -w $dir ]]; } 2>/dev/null; then
+  sum=$(printf '%s' "$kit" | cksum | cut -d' ' -f1)
+  dir=${XDG_CACHE_HOME:-$HOME/.cache}/iac-kit/$sum
+  mkdir -p "$dir" || { echo "kit: can't write $kit/.build nor $dir" >&2; exit 2; }
+fi
+bin=$dir/kit-$platform
+
+# The build is current when it was made from exactly these sources: a stamp
+# of their names and contents, not their dates, which a copy, a checkout or
+# a deleted file leave misleading.
+stamp() {
+  (cd "$kit" && find go.mod go.sum cmd internal schema -type f \
+    \( -name '*.go' -o -name '*.json' -o -name 'go.mod' -o -name 'go.sum' \) ! -name '*_test.go' \
+    -exec cksum {} + | LC_ALL=C sort) | cksum
+}
+want=$(stamp)
+
+if [[ ! -x $bin || $(cat "$bin.stamp" 2>/dev/null) != "$want" ]]; then
+  command -v go >/dev/null 2>&1 || need_go "go is not on PATH"
+  # go1.27.5, go1.28rc1 and "devel go1.28-…" all name a version.
+  version=$(GOTOOLCHAIN=local go env GOVERSION 2>/dev/null || true)
+  [[ $version =~ go([0-9]+)\.([0-9]+) ]] || need_go "found ${version:-none}"
+  major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]}
+  ((major > 1 || (major == 1 && minor >= ${min_go#1.}))) || need_go "found $version"
+  tmp=$(mktemp "$dir/kit.XXXXXX")
+  trap 'rm -f "$tmp"' EXIT
+  # No C, no newer toolchain fetched behind the caller's back, no go.work or
+  # GOFLAGS of the caller, no GOOS or GOARCH of the caller; go.sum pins
+  # every dependency by hash.
+  (cd "$kit" && CGO_ENABLED=0 GOTOOLCHAIN=local GOWORK=off GOFLAGS=-mod=readonly \
+    GOOS=$(GOTOOLCHAIN=local go env GOHOSTOS) GOARCH=$(GOTOOLCHAIN=local go env GOHOSTARCH) \
+    go build -trimpath -buildvcs=false -o "$tmp" ./cmd/kit) >&2 || exit 2
+  mv -f "$tmp" "$bin"
+  trap - EXIT
+  printf '%s\n' "$want" >"$bin.stamp"
+fi
+exec "$bin" "$@"

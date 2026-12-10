@@ -1,6 +1,4 @@
-# expect-output: instances
 # expect-error: upstream must be <name>:<port>, 127.0.0.1:<port> or unix//<path>: wiki-01-prod: wiki:70000
-# schema: valid
 schema: 1
 site:
   domains: { services: svc.example.org }

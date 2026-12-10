@@ -1,6 +1,4 @@
-# expect-output: policies
 # expect-error: access must have at least one role: wiki
-# schema: invalid
 schema: 1
 site:
   domains: { services: svc.example.org }

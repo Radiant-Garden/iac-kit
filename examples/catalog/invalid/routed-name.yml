@@ -1,6 +1,4 @@
-# expect-output: routed
 # expect-error: networks, routers and resources must have DNS labels as names (lowercase letters, digits, dashes): routed.office.resources.printer_1
-# schema: invalid
 schema: 1
 site:
   domains: { services: svc.example.org }

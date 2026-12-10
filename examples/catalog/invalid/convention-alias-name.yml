@@ -1,7 +1,5 @@
 # The repository's convention: the prod alias is the app name.
-# expect-output: conventions
 # expect-error: convention alias_names (Prod alias is <app>, others <app>-<env>): docs-test (docs-01-dev) should be docs-dev; wiki-next (wiki-02-prod) should be wiki
-# schema: valid
 schema: 1
 site:
   domains: { services: svc.example.org }
