@@ -10,6 +10,19 @@ machines need the newer Go.
 
 ## [Unreleased]
 
+### Added
+
+- Module `dns-powerdns`: writes one internal zone to one PowerDNS server
+  from the dns module's list, one call per server. An instance name that is
+  a guest with an enrolled peer is a Lua record: the NetBird address to a
+  sender inside the NetBird range, the LAN address to everyone else. A guest
+  not enrolled yet gets its LAN address (`incomplete`), a shared host its
+  NetBird address; what ends at an instance without either waits
+  (`pending`). The zone has `prevent_destroy`, its nameservers are set at
+  creation only. Example root `examples/dns-powerdns` with two servers.
+- `ci/check-powerdns.sh` and a CI job: the module against PowerDNS 5.0 in a
+  container on two networks, every name asked from both.
+
 ### Breaking
 
 - An instance name in the dns module's list has no type: `type` is `null`
