@@ -145,8 +145,8 @@ What comes from the catalog:
 
 Each rule has its own message, which names every place that breaks it with
 file and line. All but two are in the program (`internal/records`): a broken
-file fails the plan under "External Program Execution Failed", and `kit dns
-check` says the same. The two on what a root gives are preconditions here,
+file fails the plan with "Invalid value for variable" (the program's verdict,
+checked in `checked/`), and `kit dns check` says the same. The two on what a root gives are preconditions here,
 since those values can be unknown until apply: `addresses` (the root gives
 exactly the addresses marked `tofu`) and `records` (no `aaaa` from the root
 ends in `::`; the program checks the ones written in the file).

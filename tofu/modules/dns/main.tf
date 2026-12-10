@@ -5,9 +5,11 @@
 #
 # The program comes from this module's own checkout of the kit (bin/kit
 # builds it on first use), so the tag that pins this module pins the program.
-# It reads the file and nothing else: no network, no environment. A broken
-# file fails the plan under "External Program Execution Failed", with every
-# broken rule on a line of its own.
+# It reads the file and nothing else: no network, no environment. For a
+# broken file the program answers a verdict, not a failure, and checked/
+# turns it into "Invalid value for variable" with the kit's message, every
+# broken rule on a line of its own. "External Program Execution Failed" is
+# left for a fault of the program itself.
 
 data "external" "dns" {
   program = ["${path.module}/../../../bin/kit", "tofu", "dns"]
@@ -24,8 +26,23 @@ data "external" "dns" {
   }
 }
 
+# A root's test may stand in for the program with a fixture of only model;
+# that is a valid file.
 locals {
-  model = jsondecode(data.external.dns.result.model)
+  verdict = {
+    ok     = try(data.external.dns.result.ok, "true") == "true"
+    errors = try(data.external.dns.result.errors, "")
+    model  = data.external.dns.result.model
+  }
+}
+
+module "checked" {
+  source  = "./checked"
+  records = local.verdict
+}
+
+locals {
+  model = jsondecode(module.checked.model)
 
   # ── Addresses from the root ────────────────────────────────────────────────
   # The program reads files only, so it never knows an address the file marks

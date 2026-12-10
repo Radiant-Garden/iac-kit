@@ -6,6 +6,25 @@ All notable changes to this project are documented here. The format follows
 module outputs may change in any minor release; such changes are listed under
 **Breaking**.
 
+## [Unreleased]
+
+### Changed
+
+- A broken catalog or records file fails the plan with "Invalid value for
+  variable" and the kit's message, as the HCL modules did before 0.7.0,
+  instead of "External Program Execution Failed": the program answers a
+  verdict (`ok`, `errors`) and a small module inside `catalog` and `dns`
+  (`checked/`) checks it with a variable validation. A broken file gives
+  that one error and no follow-on errors. "External Program Execution
+  Failed" is left for a fault of the program itself. A root's test that
+  stands in for the program with a fixture of only `model` (and `form`)
+  keeps working.
+
+### Added
+
+- `ci/check-frame.sh`: plans the example root with a broken catalog and a
+  broken records file and checks the error OpenTofu shows.
+
 ## [0.7.1] - 2026-12-10
 
 ### Fixed

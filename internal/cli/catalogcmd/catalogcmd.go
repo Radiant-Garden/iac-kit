@@ -492,15 +492,15 @@ func Tofu(query map[string]string) (map[string]string, error) {
 		return nil, cli.Fail(2, "kit tofu catalog: the query needs file")
 	}
 	if st, err := os.Stat(file); err != nil || st.IsDir() {
-		return nil, cli.Fail(1, "Catalog: %s not found.", file)
+		return cli.Verdict(fmt.Sprintf("Catalog: %s not found.", file), nil), nil
 	}
 	res := catalog.Load(file)
 	if !res.OK() {
-		return nil, cli.TofuFindings(res.Findings.Findings)
+		return cli.Verdict(cli.FindingLines(res.Findings.Findings), nil), nil
 	}
 	model, err := cli.Marshal(cli.Plain(res.Model))
 	if err != nil {
 		return nil, err
 	}
-	return map[string]string{"model": string(model), "form": strconv.Itoa(catalog.Form)}, nil
+	return cli.Verdict("", map[string]string{"model": string(model), "form": strconv.Itoa(catalog.Form)}), nil
 }

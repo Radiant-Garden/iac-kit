@@ -4,8 +4,7 @@
 # "valid" compares every output with examples/dns/expected.json, which is
 # checked by hand, not taken over from the program unread. The rules on the
 # file, and every invalid file in examples/dns/invalid/, are tested by
-# `go test ./internal/records`: a broken file fails the data source, which
-# `expect_failures` cannot name. What is tested here is what this module
+# `go test ./internal/records`. What is tested here is what this module
 # does itself: binding the addresses a root gives, and its two rules on them.
 
 run "catalog" {
@@ -182,4 +181,25 @@ run "dns_off" {
     condition     = length(output.zones["internal"]) == 0 && jsonencode(keys(output.records)) == jsonencode(["public/example.org/www/A"])
     error_message = "with DNS off only the file's public records remain: ${jsonencode(keys(output.records))}"
   }
+}
+
+# A broken file: checked/ fails its variable with the kit's message. A run
+# cannot expect a failure of a module, so this runs checked/ on its own;
+# ci/check-frame.sh plans a root with a broken file and reads the error.
+run "broken" {
+  command = plan
+
+  module {
+    source = "./checked"
+  }
+
+  variables {
+    records = {
+      ok     = false
+      errors = "DNS: a name with a CNAME has no other record: www. (records.yml:9)"
+      model  = "null"
+    }
+  }
+
+  expect_failures = [var.records]
 }

@@ -16,8 +16,8 @@ func TestTofu(t *testing.T) {
 	model, _ := cli.Marshal(cli.Plain(res.Model))
 	q := map[string]string{"file": filepath.Join(examples, "dns", "records.yml"), "catalog": string(model), "form": "1"}
 	out, err := Tofu(q)
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || out["ok"] != "true" || out["errors"] != "" {
+		t.Fatal(out["errors"], err)
 	}
 	want, _ := os.ReadFile(filepath.Join(examples, "dns", "expected.json"))
 	var a, b any
@@ -34,7 +34,12 @@ func TestTofu(t *testing.T) {
 	}
 	q["form"] = "1"
 	q["file"] = filepath.Join(examples, "dns", "invalid", "cname-and-other.yml")
-	if _, err := Tofu(q); err == nil || !strings.Contains(err.Error(), "DNS: a name with a CNAME has no other record") || !strings.Contains(err.Error(), "cname-and-other.yml:") {
-		t.Errorf("a broken file names the rule, file and line: %v", err)
+	out, err = Tofu(q)
+	if err != nil || out["ok"] != "false" || !strings.Contains(out["errors"], "DNS: a name with a CNAME has no other record") || !strings.Contains(out["errors"], "cname-and-other.yml:") {
+		t.Errorf("a broken file is a verdict that names the rule, file and line: %v, %v", out, err)
+	}
+	q["file"] = filepath.Join(examples, "dns", "nope.yml")
+	if out, err = Tofu(q); err != nil || out["ok"] != "false" || !strings.Contains(out["errors"], "not found") {
+		t.Errorf("a missing file is a verdict: %v, %v", out, err)
 	}
 }

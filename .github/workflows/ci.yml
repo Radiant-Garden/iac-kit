@@ -47,6 +47,8 @@ jobs:
             tofu -chdir="examples/$example" init -input=false -backend=false
             tofu -chdir="examples/$example" test
           done
+      - name: a broken file fails the plan as "Invalid value for variable"
+        run: ci/check-frame.sh
 
   go:
     name: go (fmt, vet, test, govulncheck)
