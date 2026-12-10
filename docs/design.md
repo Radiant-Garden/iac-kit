@@ -55,6 +55,10 @@ ahead of use.
   plus Caddy. On a shared host both run as containers in the app's Compose
   project; on a guest they run natively. Caddy runs if and only if the
   instance has an `upstream`.
+- **One module per platform.** An instance says where it runs; a module per
+  platform makes the guests whose `guest.platform` is its own. There is no
+  layer over platforms: what a platform cannot do is not hidden behind one
+  that can.
 - **Customer repositories reference the kit** by a pinned tag (`?ref=vX.Y.Z`
   for OpenTofu, the same tag for the Ansible collection). No forks. One
   version for the whole kit, so a repository pins one thing.
@@ -89,9 +93,13 @@ ahead of use.
   the core (`internal/catalog`) reads the file and calls them.
 - **Rule of two.** Something moves into the kit when a second repository is
   about to use it, not before. What only one customer needs stays in that
-  customer's repository.
+  customer's repository. One exception, taken on purpose: the Proxmox module
+  (`platform-proxmox-lxc`) has one consumer, because Proxmox VE is what
+  customers will most often run, and each would otherwise write it again.
 - **Our own repository first.** Every piece runs in our own infrastructure on
-  a released tag before a customer's repository adopts it.
+  a released tag before a customer's repository adopts it. The Proxmox module
+  is the exception here too: we run no Proxmox, so it is tried on the
+  customer's cluster, by us, before it is released.
 - **No customer data in the kit.** The repository is public. Examples use
   `example.org` and `example.com` and documentation address ranges only, and
   CI checks every file and every commit message against an allowlist.
@@ -115,7 +123,8 @@ ahead of use.
 | catalog schema and the `catalog` module, with roles, general groups and routed resources | container sidecar and the Caddy image |
 | register of credentials, `kit secrets` | native sidecar and the Caddy binary |
 | `netbird` module (a group per app and per role, a policy per thing, role and protocol, routed networks, setup key) and the NetBird zone | a generic playbook for an app |
-| Ansible roles `netbird` (from the signed apt repository) and `base` | sign-in registrations, a DNS zone for NetBird names, platform modules |
+| Ansible roles `netbird` (from the signed apt repository) and `base` | sign-in registrations, a DNS zone for NetBird names, platform modules other than Proxmox |
+| the Proxmox platform module (`platform-proxmox-lxc`, see the rule of two) | |
 | the list of DNS records (`dns` module, `kit dns`), then the drivers that write it | a vault as a store for the register, next to SOPS |
 
 Caddy needs a DNS plugin for DNS-01 challenges. It is to be built once in the
