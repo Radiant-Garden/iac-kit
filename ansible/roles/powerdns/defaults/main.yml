@@ -1,0 +1,49 @@
+---
+# The internal zones this server answers, e.g. [svc.example.org]. The records
+# in them are written by OpenTofu (the dns-powerdns module) through the API;
+# this role only makes the server that holds them.
+powerdns_zones: []
+
+# The API key OpenTofu writes with. Never write it into a file; hand it in
+# from where it is kept (SOPS, a vault). One key per server.
+powerdns_api_key: ""
+
+# Where the API listens: the host's NetBird address, so that only the NetBird
+# network reaches it, and the catalog's policy decides who in it may. Read
+# from the NetBird interface (wt0); the role netbird runs first.
+powerdns_api_address: "{{ ansible_facts['wt0']['ipv4']['address'] | default('') }}"
+powerdns_api_port: 8081
+# Who the API answers, besides the address it listens on.
+powerdns_api_allow_from: [100.64.0.0/10]
+
+# Where the recursor answers queries (port 53), and who may ask it. The
+# default listens everywhere; a host where something else holds port 53
+# (systemd-resolved's stub on Ubuntu) lists its own addresses here instead.
+powerdns_listen: ["0.0.0.0", "::"]
+# Who may ask, as networks. Empty: the recursor's own default, which is the
+# private ranges, link-local, loopback and the NetBird range.
+powerdns_allow_from: []
+
+# Zones that other servers answer, e.g. a directory's zones on its domain
+# controllers: [{ zone: ad.example.org, servers: [192.0.2.10, 192.0.2.11] }].
+powerdns_forward_zones: []
+
+# Everything else: resolved by the recursor itself from the root (empty), or
+# handed to these resolvers.
+powerdns_upstream: []
+
+# The SOA of a zone the API creates: the server's own name, and how long a
+# resolver may remember that a name does not exist. Short, because a record
+# whose value changes is replaced, and for a moment it does not exist.
+powerdns_soa_name: "{{ inventory_hostname }}.{{ powerdns_zones[0] | default('invalid') }}"
+powerdns_soa_negative_ttl: 60
+
+# The authoritative server listens on loopback only, on this port; the
+# recursor in front of it is what clients ask.
+powerdns_auth_port: 5300
+
+# PowerDNS's own repository: which release series (auth 5.0, recursor 5.3),
+# and the SHA-256 of its signing key, so that only that key is accepted.
+powerdns_auth_series: "50"
+powerdns_recursor_series: "53"
+powerdns_apt_key_checksum: "sha256:efeb5b1451c76de1dac8eefaddba5af5549e8fd93484728744ea7b4923decae8"

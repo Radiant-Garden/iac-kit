@@ -5,7 +5,8 @@ The kit is public and must not contain customer data. This is an allowlist, not
 a denylist of customer names (a denylist would itself publish them):
 
 - IPv4/IPv6 literals must lie in the documentation ranges (RFC 5737, RFC 3849),
-  the shared address space (RFC 6598), loopback or the unspecified address.
+  the shared address space (RFC 6598), loopback or the unspecified address;
+  0.0.0.0/0 and ::/0 (every address) name nobody's network and pass.
 - Names under a real TLD must equal or end in a domain from ci/allowlist.txt.
   Only names under the TLDs below are checked, so file names (catalog.yml,
   main.tf) and code paths (module.catalog.site, var.catalog) are not domains;
@@ -87,6 +88,8 @@ def address_allowed(text, prefix):
         net = ipaddress.ip_network(f"{text}/{prefix}" if prefix else text, strict=False)
     except ValueError:
         return None  # not an address (a version number, 192.0.2.300, ...)
+    if net.prefixlen == 0:
+        return True  # 0.0.0.0/0, ::/0: every address, nobody's network
     return any(net.version == a.version and net.subnet_of(a) for a in ALLOWED_NETWORKS)
 
 
@@ -146,6 +149,7 @@ def self_test():
         "mail " + "ops@" + "customer" + ".io",
         "peer x." + "customer" + ".internal",
         "range " + ":".join(["2a01", "4f8", "1", "", "/64"]),
+        "allow " + ".".join(["10", "0", "0", "0"]) + "/8",
         "host: apps." + "customer" + ".de",
         "https://site." + "customer" + ".org/x",
         "data." + "customer" + ".io",
@@ -160,6 +164,7 @@ def self_test():
         "https://github.com/opentofu/setup-opentofu",
         "_acme-challenge.wiki.svc.example.org *.example.com local.apps[app].sign_in.local",
         "site.domains.services apps.wiki.role sign_in.local",
+        "add_for: [0.0.0.0/0, ::/0]",
     ]
     allowed = load_allowed_domains()
     ok = True

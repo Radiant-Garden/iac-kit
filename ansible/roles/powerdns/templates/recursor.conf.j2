@@ -1,0 +1,49 @@
+# {{ ansible_managed }}
+# PowerDNS Recursor: what clients ask, on port 53. The internal zones go to the
+# authoritative server on this host, with the client's network passed on, so
+# that it can answer by the network a query comes from.
+
+dnssec:
+  trustanchorfile: /usr/share/dns/root.key
+  # The internal zones and the forwarded ones are not signed. Without these, a
+  # zone under a signed public domain would fail validation for every client
+  # that asks for it (dig does by default).
+  negative_trustanchors:
+{% for zone in powerdns_zones + (powerdns_forward_zones | map(attribute='zone') | list) %}
+    - name: {{ zone }}
+      reason: answered inside, not signed
+{% endfor %}
+
+recursor:
+  hint_file: /usr/share/dns/root.hints
+  forward_zones:
+{% for zone in powerdns_zones %}
+    - zone: {{ zone }}
+      forwarders: [127.0.0.1:{{ powerdns_auth_port }}]
+{% endfor %}
+{% for f in powerdns_forward_zones %}
+    - zone: {{ f.zone }}
+      forwarders: {{ f.servers | to_json }}
+{% endfor %}
+{% if powerdns_upstream %}
+  forward_zones_recurse:
+    - zone: .
+      forwarders: {{ powerdns_upstream | to_json }}
+{% endif %}
+
+incoming:
+  listen: {{ powerdns_listen | to_json }}
+{% if powerdns_allow_from %}
+  allow_from: {{ powerdns_allow_from | to_json }}
+{% endif %}
+  # An address listed above may come up after the recursor (the NetBird one).
+  non_local_bind: true
+
+# The client's network, passed on as EDNS Client Subnet. Both lists matter: by
+# default the recursor adds no subnet for private ranges and the NetBird range
+# (then every client looks like the same LAN client), and sends it to no
+# server at all.
+ecs:
+  add_for: ["0.0.0.0/0", "::/0"]
+outgoing:
+  edns_subnet_allow_list: {{ powerdns_zones | to_json }}

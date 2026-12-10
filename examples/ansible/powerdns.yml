@@ -1,0 +1,21 @@
+---
+# Example play: PowerDNS on the two resolvers, each by itself. NetBird runs
+# first, because the API listens on the NetBird address. The API key is read
+# when the play runs and never stored; each server has its own.
+- name: PowerDNS on both resolvers
+  hosts: resolvers
+  become: true
+  roles:
+    - role: radiantgarden.iac_kit.netbird
+      vars:
+        netbird_setup_key: "{{ lookup('ansible.builtin.env', 'NETBIRD_SETUP_KEY') }}"
+        netbird_disable_dns: true
+        netbird_disable_client_routes: true
+    - role: radiantgarden.iac_kit.powerdns
+      vars:
+        powerdns_zones: [svc.example.org]
+        powerdns_api_key: "{{ lookup('ansible.builtin.env', 'POWERDNS_API_KEY_' ~ (inventory_hostname | upper | replace('-', '_'))) }}"
+        # Later, when clients ask this server instead of the domain
+        # controllers, it forwards the directory's zones to them:
+        # powerdns_forward_zones:
+        #   - { zone: ad.example.org, servers: [192.0.2.10, 192.0.2.11] }

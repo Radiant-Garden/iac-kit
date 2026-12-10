@@ -1,0 +1,87 @@
+---
+# PowerDNS for internal names: the authoritative server with the zones, and a
+# recursor in front of it that clients ask. A name can answer by the network a
+# query comes from (the NetBird address to NetBird, the LAN address to the
+# LAN); the settings that make that survive the recursor are here.
+#
+# Nothing about zones or records: OpenTofu writes those through the API.
+
+- name: Know the system and its interfaces
+  ansible.builtin.setup:
+    gather_subset: [min, network]
+  when: ansible_facts['os_family'] is not defined or ansible_facts['interfaces'] is not defined
+
+- name: The system is one this role knows
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'Debian'
+      - ansible_facts['distribution_release'] in ['bookworm', 'trixie', 'noble']
+    fail_msg: >-
+      {{ inventory_hostname }} runs {{ ansible_facts['distribution'] | default('an unknown system') }}
+      {{ ansible_facts['distribution_release'] | default('') }}. This role installs PowerDNS on
+      Debian 12 and 13 and Ubuntu 24.04.
+    quiet: true
+
+- name: The role is told what it needs
+  ansible.builtin.assert:
+    that:
+      - powerdns_zones | length > 0
+      - powerdns_api_key | length > 0
+    fail_msg: >-
+      {{ inventory_hostname }}: powerdns_zones names the internal zones this
+      server answers (at least one), and powerdns_api_key is the key OpenTofu
+      writes with, handed in from where it is kept.
+    quiet: true
+
+# The API listens on the NetBird address only. Without NetBird on the host
+# there is none, and the API would be nowhere or everywhere.
+- name: The API has an address to listen on
+  ansible.builtin.assert:
+    that: powerdns_api_address is ansible.builtin.match('^([0-9]{1,3}\\.){3}[0-9]{1,3}$|^[0-9a-fA-F:]*:[0-9a-fA-F:]*$')
+    fail_msg: >-
+      {{ inventory_hostname }} has no NetBird address (no interface wt0) to
+      put the API on. Run the role netbird first, or set powerdns_api_address.
+    quiet: true
+
+# Port 53 can be held by something else: systemd-resolved's stub on Ubuntu
+# listens on 127.0.0.53, and then the recursor cannot listen everywhere.
+- name: Ask who listens on port 53
+  ansible.builtin.command: ss -Hlnup 'sport = :53'
+  register: powerdns_port53
+  changed_when: false
+  check_mode: false
+
+- name: Port 53 is free for the recursor
+  vars:
+    powerdns_others: "{{ powerdns_port53.stdout_lines | reject('search', 'pdns_recursor|pdns_rec') | list }}"
+  ansible.builtin.assert:
+    that: >-
+      powerdns_others | length == 0
+      or ('0.0.0.0' not in powerdns_listen and '::' not in powerdns_listen)
+    fail_msg: >-
+      {{ inventory_hostname }}: something else listens on port 53
+      ({{ powerdns_others | map('split') | map(attribute='3') | join(', ') }}:
+      {{ powerdns_others | map('regex_replace', '^.*users:.."', '') | map('regex_replace', '".*$', '') | unique | join(', ') }}), so the
+      recursor cannot listen on every address. Either turn that off (for
+      systemd-resolved: DNSStubListener=no in /etc/systemd/resolved.conf), or
+      set powerdns_listen to this host's own addresses.
+    quiet: true
+
+# A dry run cannot say what would happen after packages it did not install.
+# On a host without PowerDNS it stops here and says so.
+- name: Look for PowerDNS
+  ansible.builtin.stat:
+    path: /usr/sbin/pdns_server
+  register: powerdns_binary
+
+- name: A dry run on a host without PowerDNS ends here
+  ansible.builtin.debug:
+    msg: >-
+      {{ inventory_hostname }} has no PowerDNS yet. A real run adds
+      PowerDNS's package repository, installs the authoritative server and the
+      recursor, and sets both up.
+  when: ansible_check_mode and not powerdns_binary.stat.exists
+
+- name: Install and set up
+  ansible.builtin.include_tasks: install.yml
+  when: not (ansible_check_mode and not powerdns_binary.stat.exists)

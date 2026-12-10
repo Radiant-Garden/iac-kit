@@ -1,0 +1,164 @@
+---
+# Repository, packages, database, settings, services; then the API is asked.
+
+- name: Packages the repository tasks need
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - python3-debian
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Directory for repository keys
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# The packages are checked against this key by apt; the checksum says which
+# key it has to be.
+- name: PowerDNS's signing key
+  ansible.builtin.get_url:
+    url: https://repo.powerdns.com/FD380FBB-pub.asc
+    dest: /etc/apt/keyrings/powerdns.asc
+    owner: root
+    group: root
+    mode: "0644"
+    checksum: "{{ powerdns_apt_key_checksum | default(omit, true) }}"
+
+- name: PowerDNS's package repository
+  ansible.builtin.deb822_repository:
+    name: powerdns
+    types: deb
+    uris: "https://repo.powerdns.com/{{ ansible_facts['distribution'] | lower }}"
+    suites:
+      - "{{ ansible_facts['distribution_release'] }}-auth-{{ powerdns_auth_series }}"
+      - "{{ ansible_facts['distribution_release'] }}-rec-{{ powerdns_recursor_series }}"
+    components: main
+    signed_by: /etc/apt/keyrings/powerdns.asc
+  register: powerdns_repository
+
+# The distribution has packages of the same names, some of them newer. These
+# come from PowerDNS's repository, always.
+- name: PowerDNS's packages before the distribution's
+  ansible.builtin.copy:
+    dest: /etc/apt/preferences.d/powerdns
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      Package: pdns-*
+      Pin: origin repo.powerdns.com
+      Pin-Priority: 600
+  register: powerdns_pin
+
+- name: PowerDNS
+  ansible.builtin.apt:
+    name:
+      - pdns-server
+      - pdns-backend-sqlite3
+      - pdns-recursor
+      - sqlite3
+    update_cache: "{{ powerdns_repository is changed or powerdns_pin is changed }}"
+
+- name: The database
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail &&
+      sqlite3 /var/lib/powerdns/pdns.sqlite3 < /usr/share/doc/pdns-backend-sqlite3/schema.sqlite3.sql
+    executable: /bin/bash
+    creates: /var/lib/powerdns/pdns.sqlite3
+
+- name: The database belongs to PowerDNS
+  ansible.builtin.file:
+    path: /var/lib/powerdns/pdns.sqlite3
+    owner: pdns
+    group: pdns
+    mode: "0640"
+
+# After a reboot PowerDNS starts before NetBird has its address. Without this
+# the server runs on and the API, which listens on that address only, stays
+# away until someone restarts it. With it, the API binds to the address before
+# it exists and answers as soon as NetBird is up. Set by the unit before each
+# start, not in /etc/sysctl.d: in an unprivileged container that is skipped at
+# boot, while /proc/sys/net (the container's own network) can be written.
+- name: Directory for the unit's additions
+  ansible.builtin.file:
+    path: /etc/systemd/system/pdns.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: The API may listen on an address that comes later
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/pdns.service.d/iac-kit.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # The PowerDNS API listens on the NetBird address, which comes up after it.
+      [Service]
+      ExecStartPre=+/bin/sh -c 'echo 1 > /proc/sys/net/ipv4/ip_nonlocal_bind'
+      ExecStartPre=-+/bin/sh -c 'echo 1 > /proc/sys/net/ipv6/ip_nonlocal_bind'
+  notify: Restart the authoritative server
+
+# Holds the API key: readable by root and the server only.
+- name: The authoritative server's settings
+  ansible.builtin.template:
+    src: pdns.conf.j2
+    dest: /etc/powerdns/pdns.conf
+    owner: root
+    group: pdns
+    mode: "0640"
+  notify: Restart the authoritative server
+
+- name: The recursor's settings
+  ansible.builtin.template:
+    src: recursor.conf.j2
+    dest: /etc/powerdns/recursor.conf
+    owner: root
+    group: pdns
+    mode: "0640"
+  notify: Restart the recursor
+
+- name: Both run, and start with the host
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop: [pdns, pdns-recursor]
+
+- name: Restart what changed
+  ansible.builtin.meta: flush_handlers
+
+# What OpenTofu needs: the API answers on the NetBird address with the key.
+# The key is in the request, so the request is not logged; the next task says
+# what went wrong without it.
+- name: Ask the API
+  when: not ansible_check_mode
+  vars:
+    powerdns_api_host: "{{ '[' ~ powerdns_api_address ~ ']' if ':' in powerdns_api_address else powerdns_api_address }}"
+  ansible.builtin.uri:
+    url: "http://{{ powerdns_api_host }}:{{ powerdns_api_port }}/api/v1/servers/localhost"
+    headers:
+      X-API-Key: "{{ powerdns_api_key }}"
+  no_log: true
+  register: powerdns_api
+  retries: 10
+  delay: 1
+  until: powerdns_api.status | default(0) == 200
+  failed_when: false
+
+- name: The API answers
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that: powerdns_api.status | default(0) == 200
+    fail_msg: >-
+      {{ inventory_hostname }}: the API on {{ powerdns_api_address }}:{{ powerdns_api_port }}
+      answered {{ powerdns_api.status | default('nothing') }}
+      {{ powerdns_api.msg | default('') | replace(powerdns_api_key, '<the key>') }}.
+      journalctl -u pdns says why.
+    quiet: true

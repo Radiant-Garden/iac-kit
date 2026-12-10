@@ -11,6 +11,7 @@ example.net
 github.com
 hetzner.cloud
 netbird.io
+powerdns.com
 ghcr.io
 opentofu.org
 json-schema.org

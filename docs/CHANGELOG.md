@@ -8,6 +8,16 @@ module outputs may change in any minor release; such changes are listed under
 only in a minor release, so a root learns before bumping its pin that its
 machines need the newer Go.
 
+## [Unreleased]
+
+### Added
+
+- Role `powerdns`: PowerDNS Authoritative 5.0 and Recursor 5.3 from
+  PowerDNS's repository, on Debian 12 and 13 and Ubuntu 24.04. The recursor
+  answers on port 53 and passes the client's network on, so that a name can
+  answer by the network a query comes from; the API listens on the NetBird
+  address only. Nothing about zones or records: those are OpenTofu's.
+
 ## [0.8.2] - 2026-12-10
 
 ### Changed
