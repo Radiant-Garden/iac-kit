@@ -534,9 +534,19 @@ func (c *checker) derive() *Model {
 			for _, s := range fileSets {
 				stated = stated || (slices.Equal(s.path, r.path) && s.ttlKey == k)
 			}
-			f, ok := ttl.Get(k).Number()
+			v := ttl.Get(k)
+			f, ok := v.Number()
 			if !stated || !ok || f < 60 || f != float64(int64(f)) {
-				badTTLs = append(badTTLs, at(r.path.String()+".ttl."+k, r.path.Child("ttl").Child(k)))
+				// Say why where it is not plain: a type the record lacks, or a
+				// number in quotes, which reads like the right value.
+				why := ""
+				switch {
+				case !stated:
+					why = " (the record has no " + strings.ToUpper(k) + ")"
+				case !ok && v.Kind == source.String:
+					why = " (\"" + v.Text + "\" is text: write the number without quotes)"
+				}
+				badTTLs = append(badTTLs, at(r.path.String()+".ttl."+k+why, r.path.Child("ttl").Child(k)))
 			}
 		}
 	}

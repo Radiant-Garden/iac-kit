@@ -15,6 +15,8 @@ data "external" "dns" {
   program = ["${path.module}/../../../bin/kit", "tofu", "dns"]
   query = {
     file = abspath(var.file)
+    # As the root wrote it: what messages name.
+    shown = var.file
     # The catalog's model as the program gave it; a fixture's outputs are
     # handed on as they are.
     catalog = try(var.catalog.model.json, jsonencode({

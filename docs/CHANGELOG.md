@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 module outputs may change in any minor release; such changes are listed under
 **Breaking**.
 
+## [Unreleased]
+
+### Changed
+
+- A failed plan names the file as the root wrote it (`catalog.yml:45`), not
+  by its absolute path.
+- A ttl in quotes (`ttl: { txt: "60" }`) says it is text and to write the
+  number without quotes; a ttl for a type the record lacks says so. The
+  rule's message stays.
+- An app whose name breaks its rule gets that one finding, not a second
+  one for each of its instance names, which can't match it.
+
 ## [0.8.0] - 2026-12-10
 
 ### Changed
