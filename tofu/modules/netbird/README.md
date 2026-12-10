@@ -5,7 +5,7 @@ that reach what cannot run a client itself.
 
 ```hcl
 module "netbird" {
-  source  = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/netbird?ref=v0.6.0"
+  source  = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/netbird?ref=v0.7.1"
   catalog = module.catalog
   peers   = module.peers.peers          # from netbird-peers
 }

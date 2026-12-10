@@ -296,6 +296,7 @@ gofmt -l . && go vet ./...
 go test ./...                                    # every rule against its invalid examples, the models
                                                  # against expected.json, the commands against stored output
 ci/check-bin-kit.sh                              # bin/kit builds once, again on changed content, read-only too
+ci/check-version.sh                              # galaxy.yml, every pinned tag and the changelog name one version
 tofu fmt -check -recursive
 ci/validate.sh                                   # tofu validate, every module and example
 tofu -chdir=tofu/modules/catalog init -backend=false

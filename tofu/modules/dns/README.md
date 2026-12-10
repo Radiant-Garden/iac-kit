@@ -16,7 +16,7 @@ record a second time.
 
 ```hcl
 module "dns" {
-  source  = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/dns?ref=v0.6.0"
+  source  = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/dns?ref=v0.7.1"
   file    = "${path.module}/dns/records.yml"
   catalog = module.catalog # the catalog is evaluated once: its model is handed on
 

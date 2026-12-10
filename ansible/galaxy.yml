@@ -4,11 +4,11 @@
 #   collections:
 #     - name: https://github.com/Radiant-Garden/iac-kit.git#/ansible
 #       type: git
-#       version: v0.6.0
+#       version: v0.7.1
 namespace: radiantgarden
 name: iac_kit
 # One version for the whole kit: the tag it is released under.
-version: 0.6.0
+version: 0.7.1
 readme: README.md
 authors:
   - Radiant Garden
