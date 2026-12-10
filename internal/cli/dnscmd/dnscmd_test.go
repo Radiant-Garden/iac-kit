@@ -309,3 +309,69 @@ func TestListingHetzner(t *testing.T) {
 		t.Errorf("a missing token is named: %d %s", code, out)
 	}
 }
+
+// The listing from PowerDNS, against a stand-in API.
+func TestListingPowerDNS(t *testing.T) {
+	var asked []string
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = append(asked, r.URL.Path+" "+r.Header.Get("X-API-Key"))
+		switch {
+		case r.Header.Get("X-API-Key") != "key-for-the-test":
+			w.WriteHeader(401)
+		case strings.HasSuffix(r.URL.Path, "/zones/gone.example.org."):
+			w.WriteHeader(404)
+			fmt.Fprint(w, `{"error":"Could not find domain 'gone.example.org.'"}`)
+		default:
+			fmt.Fprint(w, `{"name":"svc.example.org.","rrsets":[
+			  {"name":"svc.example.org.","type":"NS","ttl":3600,"records":[{"content":"resolver-01-prod.svc.example.org.","disabled":false}]},
+			  {"name":"wiki-01-prod.svc.example.org.","type":"LUA","ttl":300,"records":[{"content":"A \"';if netmask({'100.64.0.0/10'}) then return '100.64.0.11' end return '192.0.2.11'\"","disabled":false}]},
+			  {"name":"note.svc.example.org.","type":"TXT","ttl":60,"records":[{"content":"\"one \" \"two\"","disabled":false}]},
+			  {"name":"off.svc.example.org.","type":"A","ttl":300,"records":[{"content":"192.0.2.9","disabled":true}]}]}`)
+		}
+	}))
+	defer api.Close()
+	t.Setenv("PDNS_API_KEY", "key-for-the-test")
+	list := func(args ...string) (string, int) {
+		var out bytes.Buffer
+		saved := cli.Stdout
+		cli.Stdout = &out
+		defer func() { cli.Stdout = saved }()
+		err := Main(append([]string{"listing", "powerdns"}, args...))
+		if e, ok := err.(*cli.ExitError); ok {
+			return out.String() + e.Msg, e.Code
+		}
+		return out.String(), 0
+	}
+	out, code := list("--url", api.URL+"/", "svc.example.org")
+	if code != 0 {
+		t.Fatalf("listing: %d %s", code, out)
+	}
+	if !strings.Contains(asked[0], "/api/v1/servers/localhost/zones/svc.example.org. key-for-the-test") {
+		t.Errorf("the zone is asked for with the key: %v", asked)
+	}
+	v, _ := parseJSON([]byte(out))
+	sets := listedSets(v.get("internal").get("svc.example.org"))
+	if len(sets) != 3 || sets[0].name != "@" || sets[1].name != "wiki-01-prod" || sets[1].typ != "LUA" {
+		t.Errorf("names relative to the zone, disabled records left out: %s", out)
+	}
+	if !sets[1].ttl.isNull() || sets[2].ttl.isNull() {
+		t.Errorf("the default ttl is printed as none, another one as it is: %s", out)
+	}
+	if got := strings.Join(sets[2].values, "|"); got != "one two" {
+		t.Errorf("TXT values come out as plain text: %s", got)
+	}
+	if out, code = list("--url", api.URL, "gone.example.org"); code != 2 || !strings.Contains(out, "Could not find domain") {
+		t.Errorf("an unknown zone: %d %s", code, out)
+	}
+	t.Setenv("OTHER", "wrong")
+	if out, code = list("--url", api.URL, "--key-env", "OTHER", "svc.example.org"); code != 2 || !strings.Contains(out, "is not this server's") {
+		t.Errorf("a wrong key is said so: %d %s", code, out)
+	}
+	if out, code = list("--url", "100.64.0.21:8081", "svc.example.org"); code != 2 || !strings.Contains(out, "--url needs") {
+		t.Errorf("an address without scheme: %d %s", code, out)
+	}
+	os.Unsetenv("PDNS_API_KEY")
+	if out, code = list("--url", api.URL, "svc.example.org"); code != 2 || !strings.Contains(out, "PDNS_API_KEY is not set") {
+		t.Errorf("a missing key is named: %d %s", code, out)
+	}
+}

@@ -795,6 +795,18 @@ $ kit dns --json audit dns/listings/drift.json
 ]
 [exit 1]
 
+$ kit dns audit dns/listings/internal.json
+ZONE                      NAME             TYPE  STATE            NOTE
+public/acme.example.com   -                -     no listing       not compared
+public/example.org        -                -     no listing       not compared
+public/svc.example.org    -                -     no listing       not compared
+internal/svc.example.org  metrics-01-prod  peer  not in the zone  stated in catalog
+internal/svc.example.org  old-box          A     not in code      192.0.2.99
+internal/svc.example.org  scanner          A     differs          code: 192.0.2.61  zone: 192.0.2.62
+internal/svc.example.org  wiki-01-prod     TXT   not in code      left over
+audit: 16 records match (6 by name and type only), 4 differences, 3 zones without a listing
+[exit 1]
+
 $ kit dns lint
 ZONE  NAME  TYPE  LEVEL  WHAT
 lint: 0 warnings

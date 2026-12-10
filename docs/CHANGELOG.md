@@ -20,8 +20,13 @@ machines need the newer Go.
   NetBird address; what ends at an instance without either waits
   (`pending`). The zone has `prevent_destroy`, its nameservers are set at
   creation only. Example root `examples/dns-powerdns` with two servers.
+- `kit dns listing powerdns --url <api> <zone>...`: what internal zones on a
+  PowerDNS server hold, as a listing for `kit dns audit`. The key comes from
+  `PDNS_API_KEY` (or `--key-env`); a record set with dns-powerdns's default
+  TTL is listed without one, disabled records are left out.
 - `ci/check-powerdns.sh` and a CI job: the module against PowerDNS 5.0 in a
-  container on two networks, every name asked from both.
+  container on two networks, every name asked from both, then every peer
+  enrolled and the server's listing audited against the list.
 
 ### Breaking
 

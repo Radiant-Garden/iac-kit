@@ -25,6 +25,7 @@ audit dns/listings/public.json
 audit
 audit dns/listings/drift.json
 --json audit dns/listings/drift.json
+audit dns/listings/internal.json
 lint
 -f dns/lint/records.yml lint
 -f dns/lint/records.yml --json lint

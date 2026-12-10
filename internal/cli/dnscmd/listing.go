@@ -62,15 +62,19 @@ func plainTXT(v string) string {
 	return escapeRe.ReplaceAllString(b.String(), "$1")
 }
 
-// listing is `kit dns listing <provider>`; Hetzner is the one there is.
+// listing is `kit dns listing <provider>`: hetzner (public zones) or
+// powerdns (internal zones).
 func listing(o *cli.Options) error {
 	args := o.Rest
+	if len(args) > 0 && args[0] == "powerdns" {
+		return listingPowerDNS(args[1:])
+	}
 	if len(args) == 0 || args[0] != "hetzner" {
 		if len(args) > 0 && (args[0] == "-h" || args[0] == "--help") {
-			fmt.Fprint(cli.Stdout, listingHelp)
+			fmt.Fprint(cli.Stdout, listingHelp+"\n"+listingPowerDNSHelp)
 			return nil
 		}
-		return cli.Fail(2, "dns listing: needs hetzner, the provider to list")
+		return cli.Fail(2, "dns listing: needs the provider to list: hetzner or powerdns")
 	}
 	args = args[1:]
 	api := os.Getenv("HCLOUD_API")

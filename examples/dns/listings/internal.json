@@ -1,0 +1,175 @@
+{
+  "internal": {
+    "svc.example.org": [
+      {
+        "name": "@",
+        "type": "SOA",
+        "ttl": 3600,
+        "values": [
+          "a.misconfigured.dns.server.invalid. hostmaster.svc.example.org. 0 10800 3600 604800 3600"
+        ]
+      },
+      {
+        "name": "@",
+        "type": "NS",
+        "ttl": 3600,
+        "values": [
+          "resolver-01-prod.svc.example.org.",
+          "resolver-02-prod.svc.example.org."
+        ]
+      },
+      {
+        "name": "resolver-01-prod",
+        "type": "LUA",
+        "ttl": null,
+        "values": [
+          "A \";if netmask({'100.64.0.0/10'}) then return '100.64.0.21' end return '192.0.2.11'\""
+        ]
+      },
+      {
+        "name": "resolver-02-prod",
+        "type": "A",
+        "ttl": null,
+        "values": [
+          "192.0.2.12"
+        ]
+      },
+      {
+        "name": "wiki-01-prod",
+        "type": "A",
+        "ttl": null,
+        "values": [
+          "100.64.0.11"
+        ]
+      },
+      {
+        "name": "wiki-01-dev",
+        "type": "CNAME",
+        "ttl": null,
+        "values": [
+          "wiki-01-dev.peers.example.net."
+        ]
+      },
+      {
+        "name": "wiki-02-prod",
+        "type": "A",
+        "ttl": null,
+        "values": [
+          "100.64.0.12"
+        ]
+      },
+      {
+        "name": "tracker-01-staging",
+        "type": "A",
+        "ttl": null,
+        "values": [
+          "100.64.0.13"
+        ]
+      },
+      {
+        "name": "resolver",
+        "type": "CNAME",
+        "ttl": null,
+        "values": [
+          "resolver-01-prod.svc.example.org."
+        ]
+      },
+      {
+        "name": "wiki",
+        "type": "CNAME",
+        "ttl": null,
+        "values": [
+          "wiki-01-prod.svc.example.org."
+        ]
+      },
+      {
+        "name": "wiki-dev",
+        "type": "CNAME",
+        "ttl": null,
+        "values": [
+          "wiki-01-dev.svc.example.org."
+        ]
+      },
+      {
+        "name": "wiki-next",
+        "type": "CNAME",
+        "ttl": null,
+        "values": [
+          "wiki-02-prod.svc.example.org."
+        ]
+      },
+      {
+        "name": "tracker-staging",
+        "type": "CNAME",
+        "ttl": null,
+        "values": [
+          "tracker-01-staging.svc.example.org."
+        ]
+      },
+      {
+        "name": "docs",
+        "type": "CNAME",
+        "ttl": null,
+        "values": [
+          "wiki.svc.example.org."
+        ]
+      },
+      {
+        "name": "files",
+        "type": "CNAME",
+        "ttl": null,
+        "values": [
+          "nas.svc.example.org."
+        ]
+      },
+      {
+        "name": "nas",
+        "type": "A",
+        "ttl": null,
+        "values": [
+          "192.0.2.60"
+        ]
+      },
+      {
+        "name": "nas",
+        "type": "AAAA",
+        "ttl": null,
+        "values": [
+          "2001:db8::60"
+        ]
+      },
+      {
+        "name": "printer",
+        "type": "A",
+        "ttl": null,
+        "values": [
+          "192.0.2.50"
+        ]
+      },
+      {
+        "name": "scanner",
+        "type": "A",
+        "ttl": null,
+        "values": [
+          "192.0.2.62"
+        ]
+      },
+      {
+        "name": "old-box",
+        "type": "A",
+        "ttl": null,
+        "values": [
+          "192.0.2.99"
+        ]
+      },
+      {
+        "name": "wiki-01-prod",
+        "type": "TXT",
+        "ttl": null,
+        "values": [
+          "left over"
+        ]
+      }
+    ]
+  }
+}

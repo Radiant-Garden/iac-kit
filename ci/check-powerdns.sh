@@ -96,12 +96,26 @@ empty_plan() {
 }
 empty_plan
 
-# resolver-02-prod's peer enrols: its A record becomes a Lua record.
-enrolled='peers={"wiki-01-prod"={ip="100.64.0.11"},"resolver-01-prod"={ip="100.64.0.21"},"resolver-02-prod"={ip="100.64.0.22"}}'
+# Every peer enrols: resolver-02-prod's A record becomes a Lua record, and
+# the names that waited are written.
+enrolled='peers={"wiki-01-prod"={ip="100.64.0.11"},"resolver-01-prod"={ip="100.64.0.21"},"resolver-02-prod"={ip="100.64.0.22"},"wiki-01-dev"={ip="100.64.0.12"},"wiki-02-prod"={ip="100.64.0.13"},"tracker-01-staging"={ip="100.64.0.14"},"metrics-01-prod"={ip="100.64.0.15"}}'
 tofu -chdir="$root" apply -input=false -auto-approve -no-color -var "$enrolled" >/dev/null
 ask netbird "resolver-02-prod.$z" A "100.64.0.22"
 ask lan "resolver-02-prod.$z" A "192.0.2.12"
-incomplete=$(tofu -chdir="$root" output -json incomplete)
-[[ $incomplete == '[]' ]] || { echo "FAIL incomplete after the enrolment: $incomplete" >&2; status=1; }
+ask lan "wiki-next.$z" A "100.64.0.13 wiki-02-prod.$z."
+waiting=$(tofu -chdir="$root" output -json incomplete)$(tofu -chdir="$root" output -json pending)
+[[ $waiting == '[][]' ]] || { echo "FAIL names still wait after every peer enrolled: $waiting" >&2; status=1; }
 empty_plan -var "$enrolled"
+
+# What the server holds, fetched through the API, against the list: the same.
+listing=$(mktemp)
+PDNS_API_KEY=$key bin/kit dns listing powerdns --url "$url" "$z" >"$listing"
+if bin/kit dns -c examples/catalog/catalog.yml -f examples/dns/records.yml audit "$listing" >"$listing.audit"; then
+  echo "ok   audit: $(tail -n1 "$listing.audit")"
+else
+  echo "FAIL audit found differences:" >&2
+  cat "$listing.audit" >&2
+  status=1
+fi
+rm -f "$listing" "$listing.audit"
 exit $status

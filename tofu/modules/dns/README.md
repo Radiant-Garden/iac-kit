@@ -194,6 +194,10 @@ value too when `--addresses` gives the root's addresses. An instance name is
 compared by name only: its value depends on who has enrolled, and its type on
 the driver, so the first record the zone has at the name of type CNAME, LUA,
 A or AAAA (in that order) stands for it.
+`kit dns listing powerdns --url <api> <zone>` makes one of an internal zone
+on a PowerDNS server (the key from `PDNS_API_KEY`; a server per listing).
+An instance name whose peer has not enrolled yet is reported as not in the
+zone: it is written once the peer is there.
 `kit dns listing hetzner` makes a listing
 of public zones at Hetzner; zones in several projects go into one call, each
 project's zones after the variable that holds its token
