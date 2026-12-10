@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format follows
 module outputs may change in any minor release; such changes are listed under
 **Breaking**.
 
+## [0.7.1] - 2026-12-10
+
+### Fixed
+
+- The Ansible collection said version 0.6.0 at the tag v0.7.0
+  (`ansible/galaxy.yml`); it is 0.7.1 now. Its content is the same as in
+  0.6.0 and 0.7.0. The module READMEs and the examples pin v0.7.1.
+
+### Added
+
+- `ci/check-version.sh`: the collection's version is the newest release in
+  this changelog, every tag the docs pin is that release, and a tag is built
+  only as that release.
+
 ## [0.7.0] - 2026-12-10
 
 The kit's checks and derivations move out of HCL and bash into one program
