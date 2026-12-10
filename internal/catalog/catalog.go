@@ -325,8 +325,10 @@ func (c *checker) derive() *Model {
 
 	appRe := c.pattern("/$defs/app_name/pattern")
 	var badApps []rule.Item
+	badApp := map[string]bool{}
 	for _, app := range appNames {
 		if !appRe.MatchString(app) {
+			badApp[app] = true
 			badApps = append(badApps, at(app, p("apps", app)))
 		}
 	}
@@ -680,7 +682,9 @@ func (c *checker) derive() *Model {
 	var badInstNames, dupInsts, hostXorGuest, badUpstreams, guestHost, badCompose, dupCompose []rule.Item
 	var upstreams []acme.Named
 	for _, i := range insts {
-		if i.env == nil {
+		// An app whose own name breaks its rule has instance names that can't
+		// match it; that one finding says it.
+		if i.env == nil && !badApp[i.app] {
 			badInstNames = append(badInstNames, at(i.app+": "+i.name, i.path))
 		}
 	}

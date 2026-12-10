@@ -1,0 +1,12 @@
+# An app name in capitals: its instances can't match <app>-<nn>-<env>, and
+# only the app name is reported.
+# expect-error: app names must be DNS labels (lowercase letters, digits, single dashes, starting with a letter): Wiki
+schema: 1
+site:
+  domains: { services: svc.example.org }
+  environments: [prod]
+apps:
+  Wiki:
+    access: { user: { ports: [tcp/443] } }
+    instances:
+      wiki-01-prod: { host: apps-01 }

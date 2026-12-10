@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 
 	"github.com/Radiant-Garden/iac-kit/internal/catalog"
@@ -29,10 +30,20 @@ func Tofu(query map[string]string) (map[string]string, error) {
 	if err := json.Unmarshal([]byte(query["catalog"]), &cat); err != nil {
 		return nil, cli.Fail(2, "kit tofu dns: the catalog's model is not JSON: %v", err)
 	}
-	if st, err := os.Stat(file); err != nil || st.IsDir() {
-		return cli.Verdict(fmt.Sprintf("DNS: %s not found.", file), nil), nil
+	// Messages name the file as the root wrote it (shown).
+	shown := filepath.Clean(query["shown"])
+	if query["shown"] == "" {
+		shown = file
 	}
-	res := records.Load(file, &cat, nil)
+	st, err := os.Stat(file)
+	if err != nil || st.IsDir() {
+		return cli.Verdict(fmt.Sprintf("DNS: %s not found.", shown), nil), nil
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return cli.Verdict(fmt.Sprintf("DNS: %s can't be read: %v", shown, err), nil), nil
+	}
+	res := records.Parse(shown, data, &cat, nil)
 	if !res.OK() {
 		return cli.Verdict(cli.FindingLines(res.Findings.Findings), nil), nil
 	}

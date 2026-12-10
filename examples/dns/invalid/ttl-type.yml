@@ -1,4 +1,4 @@
-# expect-error: a ttl is stated per type the record has, as whole seconds of at least 60: public.example.org.records.www.ttl.txt
+# expect-error: a ttl is stated per type the record has, as whole seconds of at least 60: public.example.org.records.www.ttl.txt (the record has no TXT)
 schema: 1
 public:
   example.org:

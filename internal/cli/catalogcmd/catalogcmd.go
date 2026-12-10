@@ -4,6 +4,7 @@ package catalogcmd
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -491,10 +492,17 @@ func Tofu(query map[string]string) (map[string]string, error) {
 	if file == "" {
 		return nil, cli.Fail(2, "kit tofu catalog: the query needs file")
 	}
-	if st, err := os.Stat(file); err != nil || st.IsDir() {
-		return cli.Verdict(fmt.Sprintf("Catalog: %s not found.", file), nil), nil
+	// Messages name the file as the root wrote it (shown), which reads
+	// better in a log than the absolute path the program reads it by.
+	shown := filepath.Clean(query["shown"])
+	if query["shown"] == "" {
+		shown = file
 	}
-	res := catalog.Load(file)
+	data, err := readFile(file)
+	if err != nil {
+		return cli.Verdict(fmt.Sprintf("Catalog: %s not found.", shown), nil), nil
+	}
+	res := catalog.Parse(shown, data)
 	if !res.OK() {
 		return cli.Verdict(cli.FindingLines(res.Findings.Findings), nil), nil
 	}
@@ -503,4 +511,14 @@ func Tofu(query map[string]string) (map[string]string, error) {
 		return nil, err
 	}
 	return cli.Verdict("", map[string]string{"model": string(model), "form": strconv.Itoa(catalog.Form)}), nil
+}
+
+// readFile reads a regular file; a directory is not found either.
+func readFile(file string) ([]byte, error) {
+	if st, err := os.Stat(file); err != nil {
+		return nil, err
+	} else if st.IsDir() {
+		return nil, fmt.Errorf("%s is a directory", file)
+	}
+	return os.ReadFile(file)
 }

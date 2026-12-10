@@ -21,6 +21,10 @@ func TestTofu(t *testing.T) {
 	if err != nil || out["ok"] != "false" || out["model"] != "null" || !strings.Contains(out["errors"], "Catalog: app names must be DNS labels") || !strings.Contains(out["errors"], "app-name.yml:") {
 		t.Errorf("a broken catalog: %v, %v", out, err)
 	}
+	out, err = Tofu(map[string]string{"file": filepath.Join(examples, "invalid", "app-name.yml"), "shown": "./invalid/../invalid/app-name.yml"})
+	if err != nil || !strings.Contains(out["errors"], "(invalid/app-name.yml:") {
+		t.Errorf("messages name the file as the root wrote it: %v, %v", out, err)
+	}
 	out, err = Tofu(map[string]string{"file": filepath.Join(examples, "nope.yml")})
 	if err != nil || out["ok"] != "false" || !strings.Contains(out["errors"], "not found") {
 		t.Errorf("a missing catalog: %v, %v", out, err)

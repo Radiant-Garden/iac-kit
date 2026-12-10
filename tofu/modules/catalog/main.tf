@@ -14,6 +14,8 @@ data "external" "catalog" {
   program = ["${path.module}/../../../bin/kit", "tofu", "catalog"]
   query = {
     file = abspath(var.file)
+    # As the root wrote it: what messages name.
+    shown = var.file
   }
 }
 

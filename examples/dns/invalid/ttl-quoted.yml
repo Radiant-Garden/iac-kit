@@ -1,0 +1,9 @@
+# A ttl in quotes reads like the right value; the message says it is text.
+# expect-error: a ttl is stated per type the record has, as whole seconds of at least 60: public.example.org.records.www.ttl.a ("300" is text: write the number without quotes)
+schema: 1
+public:
+  example.org:
+    records:
+      www: { a: 203.0.113.10, ttl: { a: "300" } }
+  svc.example.org: {}
+  acme.example.com: { mail: none }
