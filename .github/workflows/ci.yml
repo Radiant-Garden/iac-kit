@@ -38,12 +38,12 @@ jobs:
         run: |
           # The catalog and dns modules start the kit's program (bin/kit builds
           # it from this checkout), so this job needs Go.
-          for module in catalog dns dns-hetzner dns-netbird-zone netbird netbird-peers; do
+          for module in catalog dns dns-hetzner dns-netbird-zone netbird netbird-peers platform-proxmox-lxc; do
             tofu -chdir="tofu/modules/$module" init -input=false -backend=false
             tofu -chdir="tofu/modules/$module" test
           done
           # The example roots, planned with mocked providers.
-          for example in dns-hetzner netbird; do
+          for example in dns-hetzner netbird proxmox-lxc; do
             tofu -chdir="examples/$example" init -input=false -backend=false
             tofu -chdir="examples/$example" test
           done

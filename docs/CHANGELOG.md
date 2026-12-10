@@ -24,6 +24,17 @@ machines need the newer Go.
 - `kit catalog instance` and `host` show a guest's storage and start order;
   `kit catalog --json host` has `guest_placement` on each instance, as
   `--json instance` has.
+- Module `platform-proxmox-lxc`: one unprivileged Debian container per guest
+  whose platform is `proxmox-lxc`, one call per cluster, with provider
+  `bpg/proxmox` ≥ 0.121.0. No plan deletes or rebuilds a guest
+  (`prevent_destroy`); resolvers, search domain, template and root's keys
+  are set at creation only. It refuses a node or datastore the cluster
+  lacks, an address outside the network, a VMID another container has, and
+  a guest on another node than the catalog says. Its README says what each
+  change does to a running guest, the rights its token needs, and how to
+  take a guest away or over. Example root `examples/proxmox-lxc`.
+- `docs/design.md`: the Proxmox module is an exception to the rule of two
+  and to "our own repository first", with the reason.
 
 ### Breaking
 

@@ -27,10 +27,12 @@ tofu/modules/dns-hetzner/       writes one public zone at Hetzner from that list
 tofu/modules/dns-netbird-zone/  writes one internal zone as a NetBird zone from that list
 tofu/modules/netbird/           groups, policies and routed networks in NetBird, from the catalog
 tofu/modules/netbird-peers/     who is enrolled in NetBird (data sources only)
+tofu/modules/platform-proxmox-lxc/   the catalog's guests as containers on a Proxmox VE cluster
 examples/catalog/               an example catalog, its expected output, invalid catalogs
 examples/dns/                   an example records file, its expected list, invalid files, a listing
 examples/dns-hetzner/           an example root: three zones at Hetzner written from the list
 examples/netbird/               an example root: the catalog turned into NetBird, with its internal zone
+examples/proxmox-lxc/           an example root: the catalog's guests on a Proxmox VE cluster
 examples/ci/                    a scheduled audit of the zones, to copy
 examples/ansible/               an example play that uses the collection
 examples/secrets/               an example register with SOPS files, invalid registers
@@ -167,6 +169,15 @@ NetBird: a group per app with the peers of its instances, a group per role, a
 policy per thing, role and protocol, and the networks that reach what cannot
 run a client itself. OpenTofu owns the groups of machines and the rules
 between groups, never who of the people is in a group.
+
+## Guests on Proxmox VE
+
+[`platform-proxmox-lxc`](tofu/modules/platform-proxmox-lxc/README.md) makes
+an unprivileged container for each instance whose `guest.platform` is
+`proxmox-lxc`, one call per cluster. The catalog says where a guest runs and
+how big it is; the module's variables say how a container is made on that
+cluster. No plan deletes or rebuilds a guest; the README says what each change
+does to a running guest and how to take one away on purpose.
 
 ## On the hosts
 
@@ -312,6 +323,8 @@ tofu -chdir=tofu/modules/dns-hetzner test        # what would be written, with a
 tofu -chdir=examples/dns-hetzner test            # the example root with three zones, mocked as well
 tofu -chdir=tofu/modules/netbird test            # groups, policies and routed networks; also netbird-peers, dns-netbird-zone
 tofu -chdir=examples/netbird test                # the three wired together
+tofu -chdir=tofu/modules/platform-proxmox-lxc test   # the containers and what is refused, with a mocked provider
+tofu -chdir=examples/proxmox-lxc test            # the example root, mocked as well
 (cd ansible && pipx run ansible-lint --profile production)   # the collection
 python3 ci/allowlist-check.py --self-test        # the checker still catches what it is for
 python3 ci/allowlist-check.py                    # no names or addresses outside ci/allowlist.txt
