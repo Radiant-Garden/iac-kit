@@ -8,7 +8,7 @@ describe. Installed from git, at the same tag as the modules:
 collections:
   - name: https://github.com/Radiant-Garden/iac-kit.git#/ansible
     type: git
-    version: v0.8.1
+    version: v0.8.2
 ```
 
 ```sh

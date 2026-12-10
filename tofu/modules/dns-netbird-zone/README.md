@@ -6,7 +6,7 @@ of its own.
 
 ```hcl
 module "dns_internal" {
-  source = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/dns-netbird-zone?ref=v0.8.1"
+  source = "git::https://github.com/Radiant-Garden/iac-kit.git//tofu/modules/dns-netbird-zone?ref=v0.8.2"
   zone   = module.catalog.site.domains.services
   dns    = module.dns
   peers  = module.peers.peers          # from netbird-peers

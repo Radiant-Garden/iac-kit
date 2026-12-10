@@ -4,7 +4,28 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/). Until 1.0 the catalog schema and
 module outputs may change in any minor release; such changes are listed under
-**Breaking**.
+**Breaking**. Raising the minimum Go version is such a change: it comes
+only in a minor release, so a root learns before bumping its pin that its
+machines need the newer Go.
+
+## [0.8.2] - 2026-12-10
+
+### Changed
+
+- `bin/kit` builds without network: the program's three dependencies are
+  in `vendor/` (pinned by `go.sum`), and the build uses neither the module
+  proxy nor the module cache. A first plan on a fresh machine needs no
+  access beyond the providers.
+- Without a Go new enough (or when the program can't be built), a plan
+  fails with "Invalid value for variable" and the reason, as for a broken
+  file, instead of "External Program Execution Failed".
+- The README says that the Go is the first one on `PATH` and that
+  `GOTOOLCHAIN` is ignored.
+
+### Added
+
+- CI checks that `vendor/` is what `go mod vendor` makes, and that a plan
+  with a Go too old shows the reason.
 
 ## [0.8.1] - 2026-12-10
 

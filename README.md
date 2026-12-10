@@ -281,7 +281,11 @@ calls `kit`: the kit's modules start the program, and `bin/kit` builds it from
 the kit's checkout on first use (the first time on a machine takes a while;
 after that a check takes a fraction of a second). It builds again when a
 source changes, keeps one build per system and processor in `.build/`, and
-builds into `~/.cache/iac-kit/` where the checkout is read-only. The root's lock file gets
+builds into `~/.cache/iac-kit/` where the checkout is read-only. The build
+needs no network: the program's dependencies are in `vendor/`. The Go is the
+first one on `PATH`; `GOTOOLCHAIN` is ignored, so no toolchain is ever
+downloaded. Without a Go new enough, the plan fails with "Invalid value for
+variable" and says which Go it found. The root's lock file gets
 `hashicorp/external`. `kit secrets` also needs git (not sops); `json` with a
 filter needs jq. The collection needs ansible-core ≥ 2.16.
 
@@ -293,6 +297,7 @@ from the tag: `go install github.com/Radiant-Garden/iac-kit/cmd/kit@vX.Y.Z`, the
 
 ```sh
 gofmt -l . && go vet ./...
+go mod vendor                                    # after changing a dependency; CI checks vendor/ is current
 go test ./...                                    # every rule against its invalid examples, the models
                                                  # against expected.json, the commands against stored output
 ci/check-bin-kit.sh                              # bin/kit builds once, again on changed content, read-only too

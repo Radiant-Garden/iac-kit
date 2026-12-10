@@ -45,4 +45,16 @@ expect "a missing catalog" "-var=catalog_file=../catalog/nope.yml" \
   "Catalog:" "nope.yml"
 expect "a broken records file" "-var=records_file=invalid/cname-and-other.yml" \
   "DNS: a name with a CNAME has no other record" "cname-and-other.yml:"
+# A Go too old to build the program: the same frame, with what to do.
+fake=$(mktemp -d)
+trap 'rm -rf "$fake"; rm -f "$repo"/.build/kit-*.stamp' EXIT
+real=$(command -v go)
+cat >"$fake/go" <<SH
+#!/usr/bin/env bash
+if [[ "\$*" == "env GOVERSION" ]]; then echo go1.26.3; exit 0; fi
+exec "$real" "\$@"
+SH
+chmod +x "$fake/go"
+rm -f "$repo"/.build/kit-*.stamp
+PATH=$fake:$PATH expect "a Go too old" "" "kit: needs Go 1.27 or later" "go1.26.3"
 exit $status
