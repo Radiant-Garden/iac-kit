@@ -615,7 +615,14 @@ func TestCommands(t *testing.T) {
 			}
 			code = ee.ExitCode()
 		}
-		fmt.Fprintf(&b, "$ kit secrets %s\n%s\n[exit %d]\n\n", line, strings.TrimRight(strings.ReplaceAll(out.String(), f.copy, "<example>"), "\n"), code)
+		// The copy's path, also as the program sees it with symlinks
+		// resolved (macOS: /var is /private/var).
+		text := out.String()
+		if real, err := filepath.EvalSymlinks(f.copy); err == nil && real != f.copy {
+			text = strings.ReplaceAll(text, real, "<example>")
+		}
+		text = strings.ReplaceAll(text, f.copy, "<example>")
+		fmt.Fprintf(&b, "$ kit secrets %s\n%s\n[exit %d]\n\n", line, strings.TrimRight(text, "\n"), code)
 	}
 	golden := filepath.Join("testdata", "example.golden")
 	if os.Getenv("UPDATE_GOLDEN") == "1" {

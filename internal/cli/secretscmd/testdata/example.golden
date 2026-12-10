@@ -319,7 +319,7 @@ $ kit secrets --json show SYNC_NETBIRD_TOKEN
 [exit 0]
 
 $ kit secrets show nope
-secrets show: no credential or key "nope" in /private<example>/secrets/register.yml
+secrets show: no credential or key "nope" in <example>/secrets/register.yml
 [exit 1]
 
 $ kit secrets due
@@ -393,7 +393,7 @@ $ kit secrets --json person alex
 [exit 0]
 
 $ kit secrets person nope
-secrets person: no person "nope" in /private<example>/secrets/register.yml
+secrets person: no person "nope" in <example>/secrets/register.yml
 [exit 1]
 
 $ kit secrets ics 14
