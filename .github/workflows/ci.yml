@@ -99,7 +99,9 @@ jobs:
       - name: install the collection and check the example play
         run: |
           ansible-galaxy collection install ./ansible -p "$RUNNER_TEMP/collections"
-          ANSIBLE_COLLECTIONS_PATH="$RUNNER_TEMP/collections" ansible-playbook --syntax-check -i localhost, examples/ansible/netbird.yml
+          for play in examples/ansible/*.yml; do
+            ANSIBLE_COLLECTIONS_PATH="$RUNNER_TEMP/collections" ansible-playbook --syntax-check -i localhost, "$play"
+          done
 
   version:
     name: version (galaxy.yml, pins, tag)

@@ -1,0 +1,11 @@
+---
+- name: Restart the authoritative server
+  ansible.builtin.systemd_service:
+    name: pdns
+    state: restarted
+    daemon_reload: true
+
+- name: Restart the recursor
+  ansible.builtin.systemd_service:
+    name: pdns-recursor
+    state: restarted

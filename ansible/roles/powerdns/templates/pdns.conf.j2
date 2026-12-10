@@ -1,0 +1,25 @@
+# {{ ansible_managed }}
+# PowerDNS Authoritative: the internal zones, written through the API. Clients
+# ask the recursor in front of it, never this server directly.
+
+launch=gsqlite3
+gsqlite3-database=/var/lib/powerdns/pdns.sqlite3
+
+# Loopback only: the recursor on this host is its only client.
+local-address=127.0.0.1:{{ powerdns_auth_port }}
+
+# Answers by the network a query comes from: a Lua record picks the value, and
+# the client's network is read from the EDNS Client Subnet the recursor adds.
+enable-lua-records=yes
+edns-subnet-processing=yes
+
+# A zone the API creates gets this SOA: the server's own name, and a short
+# negative TTL.
+default-soa-content={{ powerdns_soa_name }}. hostmaster.@ 0 10800 3600 604800 {{ powerdns_soa_negative_ttl }}
+
+api=yes
+api-key={{ powerdns_api_key }}
+webserver=yes
+webserver-address={{ powerdns_api_address }}
+webserver-port={{ powerdns_api_port }}
+webserver-allow-from={{ powerdns_api_allow_from | join(',') }}

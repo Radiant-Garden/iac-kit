@@ -30,6 +30,7 @@ Two things to know about a collection that comes from git:
 | Role | |
 |---|---|
 | [`netbird`](roles/netbird/README.md) | the NetBird client on a host or guest: installed from the signed package repository (apt or dnf) and enrolled under the host's name |
+| [`powerdns`](roles/powerdns/README.md) | PowerDNS for internal names, with a recursor in front: a name answers by the network a query comes from; the records are OpenTofu's, through the API |
 
 Needs ansible-core 2.16 or later. Each role says which systems it is written
 for.

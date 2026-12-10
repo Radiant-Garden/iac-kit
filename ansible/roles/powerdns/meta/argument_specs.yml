@@ -1,0 +1,79 @@
+---
+argument_specs:
+  main:
+    short_description: PowerDNS for internal names, with a recursor in front.
+    options:
+      powerdns_zones:
+        type: list
+        elements: str
+        required: true
+        description: The internal zones this server answers. Their records are written by OpenTofu through the API.
+      powerdns_api_key:
+        type: str
+        required: true
+        no_log: true
+        description: The API key OpenTofu writes with. One per server.
+      powerdns_api_address:
+        type: str
+        description: Where the API listens. Default is the host's NetBird address (interface wt0).
+      powerdns_api_port:
+        type: int
+        default: 8081
+        description: The API's port.
+      powerdns_api_allow_from:
+        type: list
+        elements: str
+        default: [100.64.0.0/10]
+        description: Networks the API answers.
+      powerdns_listen:
+        type: list
+        elements: str
+        default: ["0.0.0.0", "::"]
+        description: Addresses the recursor listens on, port 53.
+      powerdns_allow_from:
+        type: list
+        elements: str
+        default: []
+        description: Networks that may ask the recursor. Empty is the recursor's own default, the private ranges and the NetBird range.
+      powerdns_forward_zones:
+        type: list
+        elements: dict
+        default: []
+        description: Zones other servers answer, each { zone, servers }.
+        options:
+          zone:
+            type: str
+            required: true
+            description: The zone.
+          servers:
+            type: list
+            elements: str
+            required: true
+            description: The servers that answer it, as addresses (with ":port" if not 53).
+      powerdns_upstream:
+        type: list
+        elements: str
+        default: []
+        description: Resolvers for everything else. Empty, the recursor resolves from the root itself.
+      powerdns_soa_name:
+        type: str
+        description: The name in the SOA of a zone the API creates. Default is the host's name in the first zone.
+      powerdns_soa_negative_ttl:
+        type: int
+        default: 60
+        description: How long a resolver may remember that a name does not exist, in seconds.
+      powerdns_auth_port:
+        type: int
+        default: 5300
+        description: The port of the authoritative server, on loopback.
+      powerdns_auth_series:
+        type: str
+        default: "50"
+        description: The release series of the authoritative server in PowerDNS's repository.
+      powerdns_recursor_series:
+        type: str
+        default: "53"
+        description: The release series of the recursor in PowerDNS's repository.
+      powerdns_apt_key_checksum:
+        type: str
+        description: The checksum of PowerDNS's signing key ("sha256:<hex>"). Empty accepts what the repository serves over TLS.
