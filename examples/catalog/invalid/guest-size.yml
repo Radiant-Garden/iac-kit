@@ -1,0 +1,11 @@
+# expect-error: an app with guests must state its size: resolver
+schema: 1
+site:
+  domains: { services: svc.example.org }
+  environments: [prod]
+apps:
+  resolver:
+    access: { user: { ports: [udp/53] } }
+    instances:
+      resolver-01-prod:
+        guest: { platform: proxmox-lxc, node: pve-01, vm_id: 201, ip: 192.0.2.11 }

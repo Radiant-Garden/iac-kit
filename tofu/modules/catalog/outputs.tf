@@ -39,7 +39,7 @@ output "policies" {
 }
 
 output "guests" {
-  description = "Placement of guest instances by instance name: { app, platform, node, vm_id, ip, size }."
+  description = "Placement of guest instances by instance name: { app, platform, node, vm_id, ip, storage (null: the platform module's default), size and start_order (the app's, null when not stated) }."
   value       = local.model.guests
 }
 

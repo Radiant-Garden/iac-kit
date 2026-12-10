@@ -6,6 +6,7 @@ site:
 apps:
   resolver:
     access: { user: { ports: [udp/53] } }
+    size: { cores: 1, memory: 1024, disk: 8 }
     instances:
       resolver-01-prod:
         host: apps-01

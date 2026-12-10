@@ -8,6 +8,28 @@ module outputs may change in any minor release; such changes are listed under
 only in a minor release, so a root learns before bumping its pin that its
 machines need the newer Go.
 
+## [Unreleased]
+
+### Added
+
+- `guest.storage` on an instance: the datastore its disk lies on, in
+  Proxmox's form of a storage ID. Without it the platform module's default
+  applies.
+- `start_order` on an app (an integer ≥ 1): where its guests start after a
+  node reboots, lower first. Rule `catalog.start-order`: only an app with
+  at least one guest states it.
+- `guests.<instance>` has `storage` (`null` for the default) and
+  `start_order` (the app's, `null` when not stated). `start_order` is not
+  under `apps`, so a catalog without guests gives the same model as before.
+- `kit catalog instance` and `host` show a guest's storage and start order;
+  `kit catalog --json host` has `guest_placement` on each instance, as
+  `--json instance` has.
+
+### Breaking
+
+- Rule `catalog.guest-size`: an app with guests states its `size`. Before,
+  such a guest passed with `size = null`, and nothing could make it.
+
 ## [0.8.2] - 2026-12-10
 
 ### Changed

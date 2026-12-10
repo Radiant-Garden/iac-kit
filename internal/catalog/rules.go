@@ -73,7 +73,8 @@ var reportOrder = []*rule.Rule{
 	ruleAccessNotMaps, ruleNoRoles, ruleRoleNames, ruleEmptyPorts, ruleBadPorts,
 	ruleAllNotAlone, ruleAllOnApp, ruleRepeatedEntries,
 	platform.RuleBadIPs, platform.RuleDuplicateVMIDs, platform.RuleDuplicateIPs,
-	platform.RulePlatforms, platform.RuleVMIDs,
+	platform.RulePlatforms, platform.RuleVMIDs, platform.RuleGuestSizes,
+	platform.RuleStartOrders,
 	identity.RuleDuplicateRegs, identity.RuleSignInNoIdentity, identity.RuleRedirectPaths,
 	ruleConventionKeys, ruleAliasConvention,
 }
