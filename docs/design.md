@@ -89,7 +89,9 @@ ahead of use.
   the core (`internal/catalog`) reads the file and calls them.
 - **Rule of two.** Something moves into the kit when a second repository is
   about to use it, not before. What only one customer needs stays in that
-  customer's repository.
+  customer's repository. Taken on purpose for PowerDNS too: the driver
+  `dns-powerdns` and the role `powerdns` have one consumer, and are tried in
+  CI against a real PowerDNS in place of our own infrastructure.
 - **Our own repository first.** Every piece runs in our own infrastructure on
   a released tag before a customer's repository adopts it.
 - **No customer data in the kit.** The repository is public. Examples use

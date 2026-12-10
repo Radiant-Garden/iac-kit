@@ -32,7 +32,7 @@ Commands:
   list [zone]         every record: zone, name, type, value, where it is stated
   show <name>         everything about one name (short or full), across zones
   audit <listing...>  compare with listings of the real zones (JSON, see the
-                      dns module's README; kit dns listing hetzner makes one)
+                      dns module's README; kit dns listing makes one)
   lint                what the rules allow and is still likely a mistake: a
                       weak SPF, mail without DMARC, a private address in a
                       public zone, a name pointed at that has no record;
@@ -48,6 +48,10 @@ Commands:
                       what public zones at Hetzner really hold, as a listing
                       for audit; the token comes from HCLOUD_TOKEN or the
                       variable --token-env names, never from an argument
+  listing powerdns --url <api> [--key-env VAR] [--default-ttl N] <zone>...
+                      what internal zones on a PowerDNS server really hold,
+                      as a listing for audit; the key comes from PDNS_API_KEY
+                      or the variable --key-env names
   json [jq filter]    the whole list as JSON; a filter needs jq, e.g. json '.records | keys'
 
 --addresses gives the addresses the records file marks ` + "`tofu`" + `, as JSON
@@ -323,7 +327,7 @@ func (r *run) list() error {
 	}
 	var rows [][]string
 	for _, rec := range sel {
-		rows = append(rows, []string{rec.Zone, rec.Horizon, rec.Name, rec.Type, shown(rec), rec.Source, cli.Deref(rec.Note, "-")})
+		rows = append(rows, []string{rec.Zone, rec.Horizon, rec.Name, rec.TypeText(), shown(rec), rec.Source, cli.Deref(rec.Note, "-")})
 	}
 	table("ZONE\tWHERE\tNAME\tTYPE\tVALUE\tSTATED IN\tNOTE", rows)
 	return nil
@@ -355,7 +359,7 @@ func (r *run) show() error {
 		fmt.Fprintln(cli.Stdout, f)
 		var notes []string
 		for _, rec := range byFQDN[f] {
-			line := fmt.Sprintf("  %s  %s  %s", rec.Horizon, rec.Type, shown(rec))
+			line := fmt.Sprintf("  %s  %s  %s", rec.Horizon, rec.TypeText(), shown(rec))
 			if rec.TTL != nil {
 				line += "  (ttl " + num(*rec.TTL) + ")"
 			}

@@ -604,7 +604,7 @@ func (c *checker) derive() *Model {
 	records := map[string]Record{}
 	for _, k := range order {
 		g := groups[k]
-		r := Record{Horizon: g[0].horizon, Zone: g[0].zone, Name: g[0].name, Type: g[0].typ}
+		r := Record{Horizon: g[0].horizon, Zone: g[0].zone, Name: g[0].name, Type: strp(g[0].typ)}
 		r.FQDN = g[0].name + "." + g[0].zone
 		if g[0].name == "@" {
 			r.FQDN = g[0].zone
@@ -657,6 +657,12 @@ func (c *checker) derive() *Model {
 		default:
 			r.Kind = "stated"
 		}
+		if r.Kind == "peer" {
+			// The rules above saw it as the CNAME the catalog derives; the
+			// list leaves the type to the driver.
+			r.Type = nil
+			k = PeerKey(r.Horizon, r.Zone, r.Name)
+		}
 		records[k] = r
 	}
 	endsAt(records)
@@ -665,7 +671,7 @@ func (c *checker) derive() *Model {
 	var network []rule.Item
 	for _, k := range sortedKeys(records) {
 		r := records[k]
-		if r.Type != "AAAA" || r.Values == nil {
+		if !r.TypeIs("AAAA") || r.Values == nil {
 			continue
 		}
 		for _, v := range *r.Values {
@@ -950,9 +956,9 @@ func printableASCII(s string) bool {
 // at ends, if that name is in the list in the same horizon. Names are
 // compared without a final dot and in lower case. A loop ends nowhere.
 func endsAt(records map[string]Record) {
-	cname := map[string]string{} // <horizon>/<fqdn> => key of its CNAME record
+	cname := map[string]string{} // <horizon>/<fqdn> => key of its CNAME or instance name
 	for k, r := range records {
-		if r.Type == "CNAME" {
+		if r.Kind == "peer" || r.TypeIs("CNAME") {
 			cname[r.Horizon+"/"+strings.ToLower(r.FQDN)] = k
 		}
 	}
@@ -966,7 +972,7 @@ func endsAt(records map[string]Record) {
 		if r.Kind == "peer" {
 			return r.Peer
 		}
-		if r.Type != "CNAME" || r.Values == nil || len(*r.Values) != 1 {
+		if !r.TypeIs("CNAME") || r.Values == nil || len(*r.Values) != 1 {
 			return nil
 		}
 		target := strings.ToLower(strings.TrimSuffix((*r.Values)[0], "."))

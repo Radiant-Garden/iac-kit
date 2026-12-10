@@ -25,11 +25,13 @@ tofu/modules/catalog/           starts the program on the catalog and hands its 
 tofu/modules/dns/               the same for the records: one list of every DNS record
 tofu/modules/dns-hetzner/       writes one public zone at Hetzner from that list
 tofu/modules/dns-netbird-zone/  writes one internal zone as a NetBird zone from that list
+tofu/modules/dns-powerdns/      writes one internal zone to a PowerDNS server, answering by who asks
 tofu/modules/netbird/           groups, policies and routed networks in NetBird, from the catalog
 tofu/modules/netbird-peers/     who is enrolled in NetBird (data sources only)
 examples/catalog/               an example catalog, its expected output, invalid catalogs
 examples/dns/                   an example records file, its expected list, invalid files, a listing
 examples/dns-hetzner/           an example root: three zones at Hetzner written from the list
+examples/dns-powerdns/          an example root: internal names on two PowerDNS servers
 examples/netbird/               an example root: the catalog turned into NetBird, with its internal zone
 examples/ci/                    a scheduled audit of the zones, to copy
 examples/ansible/               an example play that uses the collection
@@ -159,6 +161,9 @@ Hetzner, one call per zone, and describes how a zone that already holds
 records is taken over without changing it.
 [`dns-netbird-zone`](tofu/modules/dns-netbird-zone/README.md) writes an
 internal zone as a NetBird zone.
+[`dns-powerdns`](tofu/modules/dns-powerdns/README.md) writes an internal zone
+to a PowerDNS server, one call per server; an instance name answers a device
+in NetBird with the peer's address and one on the LAN with the guest's.
 
 ## Access in NetBird
 
@@ -312,6 +317,9 @@ tofu -chdir=tofu/modules/dns-hetzner test        # what would be written, with a
 tofu -chdir=examples/dns-hetzner test            # the example root with three zones, mocked as well
 tofu -chdir=tofu/modules/netbird test            # groups, policies and routed networks; also netbird-peers, dns-netbird-zone
 tofu -chdir=examples/netbird test                # the three wired together
+tofu -chdir=tofu/modules/dns-powerdns test       # what would be written, with a mocked provider
+tofu -chdir=examples/dns-powerdns test           # two servers in one root, mocked as well
+ci/check-powerdns.sh                             # against a real PowerDNS in Docker, asked from two networks
 (cd ansible && pipx run ansible-lint --profile production)   # the collection
 python3 ci/allowlist-check.py --self-test        # the checker still catches what it is for
 python3 ci/allowlist-check.py                    # no names or addresses outside ci/allowlist.txt

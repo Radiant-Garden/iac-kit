@@ -132,13 +132,13 @@ internal:                              # zones only clients inside can resolve
 |---|---|---|
 | `zones` | – | `public`: zone => `{ mail }`. `internal`: zone => `{ provider, catalog }`; the services domain where the catalog has `site.dns`, and every internal zone of the file |
 | `addresses` | name | `{ a, aaaa, tofu }`: lists, `null` where the address has none of that family or its value is not known here; `tofu` lists the families the root supplies |
-| `records` | `<public\|internal>/<zone>/<name>/<TYPE>` | `{ horizon, zone, name, fqdn, type, values, kind, peer, to, ends_at, ttl, source, detail, note, protect }`. `name` is relative to the zone, `@` for the zone itself. `kind` says what the value is: `stated` (in `values`), `peer` (an instance name: it points at the peer of the instance `peer` names) or `address` (it points at the address `to` names). `values` is `null` where the value is not known here: an instance name, or an address the root supplies. `ends_at` is the instance whose peer the name finally depends on, following CNAMEs through the list in the same horizon (an instance name ends at itself, an alias at its instance, a CNAME at where its target ends), `null` where it depends on none. `source` is `catalog`, `records`, `mail` or `mail+records` |
+| `records` | `<public\|internal>/<zone>/<name>/<TYPE>`, for an instance name `<public\|internal>/<zone>/<name>/peer` | `{ horizon, zone, name, fqdn, type, values, kind, peer, to, ends_at, ttl, source, detail, note, protect }`. `name` is relative to the zone, `@` for the zone itself. `kind` says what the value is: `stated` (in `values`), `peer` (an instance name: it points at the peer of the instance `peer` names) or `address` (it points at the address `to` names). An instance name has `type = null`: the driver writes its own (`dns-netbird-zone` a CNAME to the peer, `dns-powerdns` an address record). `values` is `null` where the value is not known here: an instance name, or an address the root supplies. `ends_at` is the instance whose peer the name finally depends on, following CNAMEs through the list in the same horizon (an instance name ends at itself, an alias at its instance, a CNAME at where its target ends), `null` where it depends on none. `source` is `catalog`, `records`, `mail` or `mail+records` |
 
 What comes from the catalog:
 
 | In | Records |
 |---|---|
-| the services domain, internal (only with `site.dns`) | a CNAME per instance name (to its peer) and per alias (to its instance); an A record per routed device |
+| the services domain, internal (only with `site.dns`) | an instance name (kind `peer`, no type: the driver writes it) and a CNAME per alias (to its instance); an A record per routed device |
 | the services domain, public | `_acme-challenge.<name>` as a CNAME to the catalog's challenge target, for every challenge name |
 
 ## Rules
@@ -190,7 +190,14 @@ has to match as it is written. A zone without a listing is named and not
 compared.
 
 A record whose value comes from OpenTofu is compared by name and type, and by
-value too when `--addresses` gives the root's addresses.
+value too when `--addresses` gives the root's addresses. An instance name is
+compared by name only: its value depends on who has enrolled, and its type on
+the driver, so the first record the zone has at the name of type CNAME, LUA,
+A or AAAA (in that order) stands for it.
+`kit dns listing powerdns --url <api> <zone>` makes one of an internal zone
+on a PowerDNS server (the key from `PDNS_API_KEY`; a server per listing).
+An instance name whose peer has not enrolled yet is reported as not in the
+zone: it is written once the peer is there.
 `kit dns listing hetzner` makes a listing
 of public zones at Hetzner; zones in several projects go into one call, each
 project's zones after the variable that holds its token

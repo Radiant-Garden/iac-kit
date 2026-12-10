@@ -8,6 +8,36 @@ module outputs may change in any minor release; such changes are listed under
 only in a minor release, so a root learns before bumping its pin that its
 machines need the newer Go.
 
+## [Unreleased]
+
+### Added
+
+- Module `dns-powerdns`: writes one internal zone to one PowerDNS server
+  from the dns module's list, one call per server. An instance name that is
+  a guest with an enrolled peer is a Lua record: the NetBird address to a
+  sender inside the NetBird range, the LAN address to everyone else. A guest
+  not enrolled yet gets its LAN address (`incomplete`), a shared host its
+  NetBird address; what ends at an instance without either waits
+  (`pending`). The zone has `prevent_destroy`, its nameservers are set at
+  creation only. Example root `examples/dns-powerdns` with two servers.
+- `kit dns listing powerdns --url <api> <zone>...`: what internal zones on a
+  PowerDNS server hold, as a listing for `kit dns audit`. The key comes from
+  `PDNS_API_KEY` (or `--key-env`); a record set with dns-powerdns's default
+  TTL is listed without one, disabled records are left out.
+- `ci/check-powerdns.sh` and a CI job: the module against PowerDNS 5.0 in a
+  container on two networks, every name asked from both, then every peer
+  enrolled and the server's listing audited against the list.
+
+### Breaking
+
+- An instance name in the dns module's list has no type: `type` is `null`
+  and its key is `<horizon>/<zone>/<name>/peer` instead of
+  `…/<name>/CNAME`. What it is written as is the driver's:
+  `dns-netbird-zone` still writes a CNAME to the peer, under the same
+  resource key (`<name>/CNAME`), so a root's plan shows no change.
+  `kit dns audit` takes the first record a zone has at the name of type
+  CNAME, LUA, A or AAAA as the instance name and compares it by name.
+
 ## [0.8.2] - 2026-12-10
 
 ### Changed

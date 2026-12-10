@@ -135,7 +135,7 @@ func (r *run) takeover() error {
 		wanted := map[string]bool{}
 		for _, rec := range sortedRecs(r.m) {
 			if rec.Horizon == "public" && rec.Zone == zone {
-				k := rec.Name + "/" + rec.Type
+				k := rec.Name + "/" + rec.TypeText()
 				want = append(want, k)
 				wanted[k] = true
 			}

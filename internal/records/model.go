@@ -33,13 +33,16 @@ type Address struct {
 	Tofu []string  `json:"tofu"`
 }
 
-// Record is one record set, keyed <horizon>/<zone>/<name>/<type>.
+// Record is one record set, keyed <horizon>/<zone>/<name>/<type>. An
+// instance name is keyed <horizon>/<zone>/<name>/peer and has no type: what
+// it is written as is the driver's (a CNAME to the peer in NetBird, an
+// address record in PowerDNS).
 type Record struct {
-	Horizon string `json:"horizon"`
-	Zone    string `json:"zone"`
-	Name    string `json:"name"`
-	FQDN    string `json:"fqdn"`
-	Type    string `json:"type"`
+	Horizon string  `json:"horizon"`
+	Zone    string  `json:"zone"`
+	Name    string  `json:"name"`
+	FQDN    string  `json:"fqdn"`
+	Type    *string `json:"type"`
 	// Values is null where the value is not known here: an instance name (it
 	// points at its peer) or an address the root supplies (To names it).
 	Values *[]string `json:"values"`
@@ -67,4 +70,21 @@ type Record struct {
 type RootAddress struct {
 	A    []string `json:"a"`
 	AAAA []string `json:"aaaa"`
+}
+
+// PeerKey is the key of an instance name in the list.
+func PeerKey(horizon, zone, name string) string {
+	return horizon + "/" + zone + "/" + name + "/peer"
+}
+
+// TypeIs says whether the record set has the type t; an instance name has
+// none.
+func (r Record) TypeIs(t string) bool { return r.Type != nil && *r.Type == t }
+
+// TypeText is the type, or "peer" for an instance name.
+func (r Record) TypeText() string {
+	if r.Type == nil {
+		return "peer"
+	}
+	return *r.Type
 }
